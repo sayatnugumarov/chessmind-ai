@@ -173,3 +173,26 @@ def test_g4_prompt_explains_why_qh4_is_mate():
     assert "f2: attacked by black queen h4" in prompt
     assert "without g4, Qh4# would not be mate: white could answer g3" in prompt
     assert "Kf2" in allowed_moves(facts, ["Kf2"])
+
+
+def test_baseline_gets_only_position_and_move():
+    from app.coach.explain import explain_move_baseline
+
+    g = parse_pgn("1. f3 e5 2. g4 Qh4#")
+    llm = FakeLLM(answer="g4 — грубая ошибка.")
+    text, error = explain_move_baseline(g.moves[2], llm, "ru")
+    assert (text, error) == ("g4 — грубая ошибка.", None)
+    system, user = llm.messages[0][0]["content"], llm.messages[0][1]["content"]
+    assert "Russian" in system and "engine" not in system.lower()
+    assert g.moves[2].fen_before in user and "Move played: g4" in user
+    # No engine or board facts leak into the baseline prompt.
+    for word in ("Stockfish", "eval", "best", "pieces_before_move", "Qh4", "checkmate_explained"):
+        assert word not in user
+
+
+def test_baseline_reports_llm_errors():
+    from app.coach.explain import explain_move_baseline
+
+    g = parse_pgn("1. e4")
+    text, error = explain_move_baseline(g.moves[0], FakeLLM(fail=True), "en")
+    assert text == "" and "rate limit" in error
