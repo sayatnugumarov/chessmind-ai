@@ -39,6 +39,8 @@ def test_legal_but_unmentioned_moves_are_fine():
 def test_verdict_words():
     assert says_bad("Это грубая ошибка") and says_bad("this move is a blunder")
     assert not says_bad("Отличный ход, развивающий фигуру")
+    # Slang and a garbled spelling seen in a real baseline answer must count too.
+    assert says_bad("Ход g4 – блут") and says_bad("это блундер") and says_bad("плохой ход")
     assert check_answer("e4 — отличный ход, он занимает центр.", GOOD).verdict_correct
     assert not check_answer("e4 — ошибка.", GOOD).verdict_correct
 

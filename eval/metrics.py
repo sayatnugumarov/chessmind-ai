@@ -18,7 +18,10 @@ from app.coach.board_facts import mentioned_moves, normalize_san  # noqa: E402
 BAD = {"inaccuracy", "mistake", "blunder"}
 
 # Words that call a move bad, in Russian and English (stems, lower case).
-_BAD_WORDS = re.compile(r"(ошибк|ошибоч|зевок|зевн|неточн|проигрыва|blunder|mistake|inaccura|loses)", re.I)
+# Includes the chess slang "блундер" and the model's garbled "блут", seen in real answers.
+_BAD_WORDS = re.compile(
+    r"(ошибк|ошибоч|зевок|зевн|неточн|проигрыва|блунд|блут|плох|blunder|mistake|inaccura|loses)", re.I
+)
 # "мат", "мата", "матом", ... but not "материал"; English "mate"/"checkmate".
 _MATE = re.compile(r"\bмат(а|ом|у|е)?\b|\b(check)?mate\b", re.I)
 
