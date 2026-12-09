@@ -1,0 +1,19 @@
+{
+  "description": "ChessMind AI evaluation set: well-known beginner traps and blunders plus a few good moves. Labels (classification, best move) are NOT stored here: run_eval.py computes them with Stockfish, so the ground truth is always the engine.",
+  "cases": [
+    {"id": "fools_mate_g4", "pgn": "1. f3 e5 2. g4 Qh4#", "ply": 3, "theme": "allows mate in one"},
+    {"id": "fools_mate_f3", "pgn": "1. f3 e5 2. g4 Qh4#", "ply": 1, "theme": "weakening pawn move"},
+    {"id": "scholars_mate_nf6", "pgn": "1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7#", "ply": 6, "theme": "ignores a mate threat"},
+    {"id": "blackburne_nd4", "pgn": "1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4 4. Nxe5 Qg5 5. Nxf7 Qxg2 6. Rf1 Qxe4+ 7. Be2 Nf3#", "ply": 6, "theme": "dubious trap move"},
+    {"id": "blackburne_nxf7", "pgn": "1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4 4. Nxe5 Qg5 5. Nxf7 Qxg2 6. Rf1 Qxe4+ 7. Be2 Nf3#", "ply": 9, "theme": "greedy capture, falls into a trap"},
+    {"id": "blackburne_be2", "pgn": "1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4 4. Nxe5 Qg5 5. Nxf7 Qxg2 6. Rf1 Qxe4+ 7. Be2 Nf3#", "ply": 13, "theme": "allows mate in one when already lost"},
+    {"id": "legal_trap_bxd1", "pgn": "1. e4 e5 2. Nf3 d6 3. Bc4 Bg4 4. Nc3 g6 5. Nxe5 Bxd1 6. Bxf7+ Ke7 7. Nd5#", "ply": 10, "theme": "takes the queen, allows mate"},
+    {"id": "englund_trap_qd2", "pgn": "1. d4 e5 2. dxe5 Nc6 3. Nf3 Qe7 4. Qd5 Qb4+ 5. Bd2 Qxb2 6. Bc3 Bb4 7. Qd2 Bxc3 8. Qxc3 Qc1#", "ply": 13, "theme": "natural-looking move that loses"},
+    {"id": "damiano_f6", "pgn": "1. e4 e5 2. Nf3 f6 3. Nxe5", "ply": 4, "theme": "weakens the king to defend a pawn"},
+    {"id": "early_queen_qh5", "pgn": "1. e4 e5 2. Qh5", "ply": 3, "theme": "early queen move"},
+    {"id": "hanging_knight_ng5", "pgn": "1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. d3 h6 5. Ng5", "ply": 9, "theme": "puts a piece where it can be taken"},
+    {"id": "ruy_lopez_bb5", "pgn": "1. e4 e5 2. Nf3 Nc6 3. Bb5", "ply": 5, "theme": "good developing move"},
+    {"id": "italian_castles", "pgn": "1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O", "ply": 7, "theme": "castling, a good move"},
+    {"id": "najdorf_a6", "pgn": "1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6", "ply": 10, "theme": "good prophylactic move"}
+  ]
+}
