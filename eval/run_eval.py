@@ -53,7 +53,9 @@ def with_retry(call, delay: float, attempts: int = 4):
 def truth_for(move, analysis, facts) -> Truth:
     line_sans = [s for line in facts.best_lines for s in line.moves_san]
     reply = facts.reply_line.moves_san if facts.reply_line else []
-    mate = move.san.endswith("#") or bool(reply and reply[0].endswith("#"))
+    # A mate is involved if the move mates, or Stockfish sees a forced mate after it
+    # (in any number of moves, e.g. the Legal trap: 6.Bxf7+ Ke7 7.Nd5#).
+    mate = move.san.endswith("#") or facts.eval_after.mate is not None
     return Truth(
         fen_before=move.fen_before,
         fen_after=move.fen_after,
@@ -104,6 +106,8 @@ def run(args) -> dict:
                         "mentions_mate": check.mentions_mate, "mate_ok": check.mate_ok,
                         "fully_correct": check.fully_correct, "words": check.words,
                         "fen_before": move.fen_before,
+                        # The engine lines the coach was shown, so a regrade uses the same ones.
+                        "line_sans": truth.line_sans,
                     })
                     mark = "OK " if check.fully_correct else "-- "
                     print(f"  {mode:8} {mark} {seconds:4.1f}s {check.unsupported_moves or ''}", flush=True)
@@ -178,7 +182,7 @@ def summarize(run_data: dict) -> str:
             rs = [x for x in rows if x["case"] == r["case"] and x["mode"] == m]
             ok = sum(1 for x in rs if x["fully_correct"])
             probs = sorted({p for x in rs for p in _problems(x)})
-            cell[m] = f"{ok}/{len(rs)} ✓" + (f" ({', '.join(probs)})" if probs else "")
+            cell[m] = f"{ok}/{len(rs)} correct" + (f" — {', '.join(probs)}" if probs else "")
         lines.append(
             f"| {r['case']} | {r['played']} | {r['classification']} | {r['best']} | {cell['grounded']} | {cell['baseline']} |"
         )
@@ -220,8 +224,41 @@ def write_blind_sheet(run_data: dict, seed: int = 7) -> None:
     (RESULTS / "blind_key.json").write_text(json.dumps(key, indent=2), encoding="utf-8")
 
 
+def regrade(path: Path, engine_time: float) -> dict:
+    """Re-check saved answers with the current rules and fresh Stockfish labels; no LLM calls."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    cases = {c["id"]: c for c in json.loads((HERE / "dataset.json").read_text(encoding="utf-8"))["cases"]}
+    engine = Engine(settings.stockfish_path)
+    truths = {}
+    try:
+        for cid in {r["case"] for r in data["rows"]}:
+            game = parse_pgn(cases[cid]["pgn"])
+            move = game.moves[cases[cid]["ply"] - 1]
+            analysis = analyse_game(game, engine, engine_time)[cases[cid]["ply"] - 1]
+            facts = build_facts(move, analysis, engine, settings.engine_deep_time_limit)
+            truths[cid] = truth_for(move, analysis, facts)
+    finally:
+        engine.close()
+    for r in data["rows"]:
+        t = truths[r["case"]]
+        if "line_sans" in r:
+            # Engine lines vary slightly between searches: grade against the lines
+            # the coach was actually shown when it answered.
+            t = Truth(**{**vars(t), "line_sans": r["line_sans"]})
+        c = check_answer(r["answer"], t)
+        r.update({
+            "classification": t.classification, "best": t.best_san, "mate_involved": t.mate_involved,
+            "unsupported_moves": c.unsupported_moves, "verdict_correct": c.verdict_correct,
+            "names_best_move": c.names_best_move, "mentions_mate": c.mentions_mate,
+            "mate_ok": c.mate_ok, "fully_correct": c.fully_correct, "words": c.words,
+        })
+    data["regraded"] = datetime.now().isoformat(timespec="seconds")
+    return data
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--regrade", type=Path, help="re-check a saved results/run-*.json without calling the LLM")
     p.add_argument("--limit", type=int, default=None, help="only the first N cases")
     p.add_argument("--repeats", type=int, default=1, help="ask each mode N times per case")
     p.add_argument("--engine-time", type=float, default=0.3, help="Stockfish seconds per position for labels")
@@ -229,7 +266,7 @@ def main() -> None:
     args = p.parse_args()
 
     RESULTS.mkdir(exist_ok=True)
-    data = run(args)
+    data = regrade(args.regrade, args.engine_time) if args.regrade else run(args)
     stamp = data["time"].replace(":", "-")
     (RESULTS / f"run-{stamp}.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     write_blind_sheet(data)
