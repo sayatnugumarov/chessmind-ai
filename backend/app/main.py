@@ -39,6 +39,7 @@ def create_app(
     language: str | None = None,
     static_dir: str | None = None,
     explain_limit: int | None = None,
+    max_games: int | None = None,
 ) -> FastAPI:
     """Pass `engine`/`llm` in tests; otherwise real Stockfish and the configured LLM are used."""
 
@@ -62,6 +63,7 @@ def create_app(
         settings.explain_limit_per_hour if explain_limit is None else explain_limit
     )
     app.state.games: dict[str, GameRecord] = {}  # in-memory; lost on restart (fine for MVP)
+    app.state.max_games = settings.max_games if max_games is None else max_games
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -84,7 +86,10 @@ def create_app(
         except PGNError as e:
             raise HTTPException(status_code=422, detail=str(e))
         game_id = uuid.uuid4().hex[:12]
-        request.app.state.games[game_id] = GameRecord(parsed=parsed)
+        games = request.app.state.games
+        games[game_id] = GameRecord(parsed=parsed)
+        while len(games) > request.app.state.max_games:  # dicts keep insertion order: drop the oldest
+            games.pop(next(iter(games)))
         return _game_out(game_id, parsed)
 
     @app.get("/api/games/{game_id}", response_model=schemas.Game)

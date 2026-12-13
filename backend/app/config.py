@@ -42,6 +42,8 @@ class Settings:
     # and whether to read the visitor address from the hosting proxy's X-Forwarded-For.
     explain_limit_per_hour: int = field(default_factory=lambda: _int("EXPLAIN_LIMIT_PER_HOUR", 0))
     trust_proxy: bool = field(default_factory=lambda: os.getenv("TRUST_PROXY", "").lower() in ("1", "true", "yes"))
+    # Uploaded games are kept in memory; the oldest are dropped beyond this number.
+    max_games: int = field(default_factory=lambda: _int("MAX_GAMES", 200))
     coach_language: str = field(default_factory=lambda: os.getenv("COACH_LANGUAGE", "ru"))
     cors_origins: list[str] = field(
         default_factory=lambda: [
