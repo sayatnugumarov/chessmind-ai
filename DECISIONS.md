@@ -148,3 +148,22 @@ configured. The key is a Space secret; `.dockerignore` keeps `backend/.env` out 
 built on the host; the one-server mode itself was tested locally (`FRONTEND_DIST`, real Stockfish and LLM).
 **Trade-offs:** a free Space sleeps when unused (about a minute to wake); limits and games are in memory
 and reset on restart. Deployment is optional for the course; the local README stays the main setup.
+
+## Where the agent was wrong, and how we noticed (backend, Claude Code)
+
+| # | What the agent did wrong | How it was noticed | Fix |
+|---|---|---|---|
+| 1 | Wrote a real-engine test with Black's queen next to White's king (the queen could simply be taken), expecting Black to be winning | The test failed with eval 0.00; reading the position showed the test, not the code, was wrong | Moved the queen (Nov 15) |
+| 2 | `/analyze` and `/explain` could name different "best moves" (shallow vs. deep search) | First end-to-end run with real Stockfish showed Bxf7+ in the table and O-O in the explanation | Explanation always leads with the table's move (D6) |
+| 3 | Clamping evaluations hid that a move allowed mate in one when already losing ("mistake", not "blunder") | Same end-to-end run, 7.Be2 | "Allows forced mate ⇒ blunder" rule (D5) |
+| 4 | Removed the played move from the explanation even when it was the best move (incl. a mating move) | Daryn's real HTTP integration test with fool's mate | Daryn's fix + regression test (D8) |
+| 5 | English coach answers and wrong geometry ("g4 opens the a8–h1 diagonal", "f-pawn on f2" after 1.f3) | First run with a real LLM key, read in the browser | Russian output, computed board facts, invented-move check (D9) |
+| 6 | Claimed the coach had *invented* Nc3; Nc3 was in fact in the engine's top lines | Checking the actual facts sent to the LLM | Corrected the claim to the user; no code change |
+| 7 | Its own "don't describe geometry" rule made the coach say *that* 2…Qh4# mates but not *why* | Browser review of PR #1 against the stated check | Computed mate facts and the null-move test (D10) |
+| 8 | Wrote a confusing leftover expression in the evaluation runner | Re-reading its own code before running it | Rewritten before the first run |
+| 9 | Three evaluation grading bugs (missed slang "блут", mate-in-2 not counted, regrade used new engine lines) | Reading flagged answers by hand; an implausible number change after a fix | Fixed, fresh full run (D14) |
+| 10 | Kept working on `integration` instead of the planned `backend` branch without pointing out the drift | The team asked why `backend` was unused | Short task branches + pull requests for the remaining work |
+| 11 | Added `Co-Authored-By: Claude` lines to commits, which made "Claude" a GitHub contributor | Seen on GitHub's contributors page | History rewritten with backups; attribution turned off in settings |
+
+Pattern: unit tests with fakes passed in almost every case; the errors were found by **running the real
+thing** (engine, LLM, browser) and **reading the output**, not by more tests of the same kind.
