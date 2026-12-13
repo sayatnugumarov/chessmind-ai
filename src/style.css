@@ -22,3 +22,8 @@
   .tools { flex-wrap: wrap; }
   .workspace { grid-template-columns: minmax(0,1fr); }
 }
+.practice-position { margin-top: 12px; color: #344b36; font-size: .83rem; }
+.practice-position summary { cursor: pointer; }
+.practice-position form { display: grid; gap: 8px; margin-top: 8px; justify-items: start; }
+.practice-position input { width: 100%; padding: 8px; border: 1px solid #89997e; border-radius: 5px; }
+.practice-position p { margin: 0; color: #984832; }
