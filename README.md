@@ -125,12 +125,31 @@ play and undo. The promotion menu offers all four legal pieces. Use **Разыг
 позицию** to try the board you are viewing in a review, or **Перенести партию в
 разбор PGN** to copy practice moves to the review form.
 
+### Voice and board arrows
+
+Click **Озвучить объяснение** to hear the coach sentence by sentence. The coach says
+`Qh4#` as «ферзь аш четыре, мат» in Russian. Open **Настройки озвучки** to choose a
+voice and set the speed between **0.80× and 1.20×**. The default speed is **0.95×**.
+**Авто** picks an available voice for the language, preferring Natural or Online, then
+Google, then another matching voice. Voice choices are saved per language in the browser.
+Click **Остановить** or change moves to stop the full queue.
+
+**Стрелки** is on by default and remembers your choice in the browser. After analysis,
+choose **До хода** to see Stockfish's best move in green. Choose **После хода** and request
+an explanation to see the opponent's reply in red. Click a move in a variation to show
+a blue arrow for that step. **Перевернуть** rotates the board and the arrows together.
+The text below the board identifies the displayed arrow.
+
+To try it, load `1. f3 e5 2. g4 Qh4#`, analyze it, select `2. g4`, and request an
+explanation. The red arrow points from `d8` to `h4`.
+
 Run the frontend build and command checks from the repository root:
 
 ```powershell
 npm.cmd ci
 npm.cmd run build
 node --experimental-strip-types scripts/test-coach-commands.mjs
+node --experimental-strip-types scripts/test-speech.mjs
 ```
 
 With the frontend and the Stockfish-backed API running, set the browser executable and run
@@ -176,7 +195,7 @@ Then open http://localhost:7860. Without Docker, the same one-server mode works 
 | Document | Contents |
 | --- | --- |
 | [PLAN.md](PLAN.md) | Status at v1.0 and what is not done |
-| [DECISIONS.md](DECISIONS.md) | Technical choices and trade-offs (D1–D12) |
+| [DECISIONS.md](DECISIONS.md) | Technical choices and trade-offs (D1–D14) |
 | [backend/API.md](backend/API.md) | API contract maintained with the backend |
 | [CLAUDE.md](CLAUDE.md) | Instructions for coding agents (also used as AGENTS.md) |
 | [agent-logs/](agent-logs/) | Key agent sessions |

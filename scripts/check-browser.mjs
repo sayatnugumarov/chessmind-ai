@@ -13,11 +13,19 @@ try {
   page.on('pageerror', error => errors.push(error.message))
   await page.addInitScript(() => {
     window.testSpeechCalls = []
-    Object.defineProperty(window, 'speechSynthesis', {
-      value: {
-        speak: () => window.testSpeechCalls.push('speak'),
-        cancel: () => window.testSpeechCalls.push('cancel')
-      }
+    window.testSpeechOptions = []
+    const synth = Object.assign(new EventTarget(), {
+      voices: [],
+      getVoices() { return this.voices },
+      speak(utterance) {
+        window.testSpeechCalls.push('speak')
+        window.testSpeechOptions.push({ voice: utterance.voice?.voiceURI, rate: utterance.rate, text: utterance.text })
+      },
+      cancel: () => window.testSpeechCalls.push('cancel')
+    })
+    Object.defineProperty(window, 'speechSynthesis', { value: synth })
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', {
+      value: class { constructor(text) { this.text = text } }
     })
     Object.defineProperty(window, 'SpeechRecognition', {
       value: class {
@@ -42,9 +50,41 @@ try {
   await button('Открыть демо без сервера').click()
   assert.equal(await board.locator('.square').count(), 64)
   assert.equal(await moves.count(), 4)
+  await page.getByText('Настройки озвучки', { exact: true }).click()
+  const voiceSelect = page.getByLabel('Голос')
+  assert.equal(await voiceSelect.locator('option').count(), 1)
+  const loadVoices = () => page.evaluate(() => {
+    speechSynthesis.voices = [
+      { name: 'Default Russian', lang: 'ru-RU', voiceURI: 'default' },
+      { name: 'Google Russian', lang: 'ru-RU', voiceURI: 'google' },
+      { name: 'Russian Natural', lang: 'ru-RU', voiceURI: 'natural' },
+      { name: 'English Online', lang: 'en-US', voiceURI: 'english' }
+    ]
+    speechSynthesis.dispatchEvent(new Event('voiceschanged'))
+  })
+  await loadVoices()
+  await voiceSelect.getByRole('option', { name: 'Russian Natural' }).waitFor({ state: 'attached' })
+  assert.equal(await voiceSelect.locator('option').count(), 4)
   await button('Озвучить объяснение').click()
+  assert.deepEqual(await page.evaluate(() => {
+    const { voice, rate } = window.testSpeechOptions[0]
+    return { voice, rate }
+  }), { voice: 'natural', rate: 0.95 })
   await moves.last().click()
-  assert.deepEqual(await page.evaluate(() => window.testSpeechCalls), ['speak', 'cancel'])
+  assert.deepEqual(await page.evaluate(() => window.testSpeechCalls), ['speak', 'speak', 'cancel'])
+  const demoSentences = await page.evaluate(() => window.testSpeechOptions.map(item => item.text))
+  assert.equal(demoSentences.length, 2)
+  assert.match(demoSentences[0], /гэ четыре/)
+  await button('Озвучить объяснение').click()
+  await button('Остановить').click()
+  assert.equal(await page.evaluate(() => window.testSpeechCalls.at(-1)), 'cancel')
+  await page.getByText('Настройки озвучки', { exact: true }).click()
+  await voiceSelect.selectOption('google')
+  const speed = page.getByRole('slider', { name: 'Скорость' })
+  await speed.press('ArrowRight')
+  await speed.press('ArrowRight')
+  assert.equal(await speed.inputValue(), '1.05')
+
   await boardSquare('h4, чёрные, ферзь').waitFor()
 
   await page.locator('input[type="file"]').setInputFiles({
@@ -56,7 +96,9 @@ try {
   const upload = page.waitForResponse(response => response.url().endsWith('/api/games') && response.status() === 201)
   await button('Загрузить PGN').click()
   await upload
+  const analysis = page.waitForResponse(response => response.url().endsWith('/analyze') && response.ok())
   await button('Анализировать партию').click()
+  const analyzed = await (await analysis).json()
   const timeline = page.getByRole('region', { name: 'Оценка партии' })
   await timeline.waitFor()
   assert.equal(await timeline.getByRole('button').count(), 5)
@@ -70,6 +112,16 @@ try {
   await boardSquare('g4, белые, пешка').waitFor()
   await button('До хода').click()
   await boardSquare('g2, белые, пешка').waitFor()
+  const best = analyzed.moves.find(move => move.ply === 3)
+  const green = board.locator('svg[data-kind="best"]')
+  await green.waitFor()
+  assert.equal(await green.getAttribute('data-from'), best.best_move_uci.slice(0, 2))
+  assert.equal(await green.getAttribute('data-to'), best.best_move_uci.slice(2, 4))
+  await review.getByText('Зелёная стрелка: лучший ход ' + best.best_move_san, { exact: true }).waitFor()
+  await page.getByRole('checkbox', { name: 'Стрелки' }).uncheck()
+  assert.equal(await green.count(), 0)
+  await page.getByRole('checkbox', { name: 'Стрелки' }).check()
+  await green.waitFor()
   await board.press('ArrowRight')
   await boardSquare('h4, чёрные, ферзь').waitFor()
   await board.press('ArrowLeft')
@@ -80,7 +132,31 @@ try {
   await page.getByText('Да. Поле g4 свободно.').waitFor()
   await button('Объяснить выбранный ход').click()
   await review.locator('.coach-text').waitFor()
-  await page.locator('.line-preview').getByText('Ответ на сыгранный ход').waitFor()
+  const reply = page.locator('.line-preview > div').filter({ hasText: 'Ответ на сыгранный ход' })
+  await reply.waitFor()
+  const red = board.locator('svg[data-kind="reply"]')
+  await red.waitFor()
+  assert.equal(await red.getAttribute('data-from'), 'd8')
+  assert.equal(await red.getAttribute('data-to'), 'h4')
+  assert.equal(await red.locator('line').getAttribute('x1'), '3.5')
+  assert.equal(await red.locator('line').getAttribute('y1'), '0.5')
+  await review.getByText('Красная стрелка: ответ Qh4#', { exact: true }).waitFor()
+  await button('Перевернуть').click()
+  assert.equal(await red.locator('line').getAttribute('x1'), '4.5')
+  assert.equal(await red.locator('line').getAttribute('y1'), '7.5')
+  await button('Перевернуть').click()
+  await reply.getByRole('button', { name: 'Qh4#', exact: true }).click()
+  const blue = board.locator('svg[data-kind="variation"]')
+  await blue.waitFor()
+  assert.equal(await blue.getAttribute('data-from'), 'd8')
+  assert.equal(await blue.getAttribute('data-to'), 'h4')
+  await button('После хода').click()
+  await red.waitFor()
+  await page.setViewportSize({ width: 390, height: 844 })
+  const smallArrow = await red.boundingBox()
+  assert.ok(smallArrow && smallArrow.width > 240 && smallArrow.width < 390)
+  assert.equal(await red.evaluate(svg => getComputedStyle(svg).pointerEvents), 'none')
+  await page.setViewportSize({ width: 1400, height: 900 })
   const report = page.waitForEvent('download')
   await button('Скачать разбор').click()
   const downloaded = await report
@@ -154,8 +230,18 @@ try {
   await page.setViewportSize({ width: 390, height: 844 })
   await button('Разбор PGN').click()
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Horizontal overflow on mobile')
+  await page.getByRole('checkbox', { name: 'Стрелки' }).uncheck()
+  await page.reload()
+  await button('Открыть демо без сервера').click()
+  assert.equal(await page.getByRole('checkbox', { name: 'Стрелки' }).isChecked(), false)
+  await page.getByText('Настройки озвучки', { exact: true }).click()
+  await loadVoices()
+  await voiceSelect.getByRole('option', { name: 'Google Russian' }).waitFor({ state: 'attached' })
+  assert.equal(await voiceSelect.inputValue(), 'google')
+  assert.equal(await speed.inputValue(), '1.05')
+  await page.getByRole('checkbox', { name: 'Стрелки' }).check()
   assert.deepEqual(errors, [])
-  console.log('PASS: demo, real Stockfish, timeline, voice controls, hypothetical board preview, session recovery, request cancellation, history filters, report export, FEN, promotions and mobile layout')
+  console.log('PASS: demo, real Stockfish, timeline, voice controls, board arrows, hypothetical board preview, session recovery, request cancellation, history filters, report export, FEN, promotions and mobile layout')
 } finally {
   await browser.close()
 }

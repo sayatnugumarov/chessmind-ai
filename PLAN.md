@@ -39,7 +39,7 @@ More detail: [ARCHITECTURE.md](ARCHITECTURE.md) (Nov 15 snapshot).
 
 ### Not done in v1.0
 - [ ] `/api/ask`: questions about a position with a tool-using coach
-- [x] Baseline mode and the grounded-vs-baseline comparison (on `/explain`, D13) — done Dec 10
+- [x] Baseline mode and the grounded-vs-baseline comparison (on `/explain`, D15) — done Dec 10
 - [x] AI evaluation: 14-position dataset, `eval/run_eval.py`, results in `eval/` — done Dec 10
 - [ ] Final REFLECTION.md in the team's own words (current file is Daryn's Nov 15 checkpoint reflection)
 - [x] Voice input (speech-to-text) with review commands — Daryn, Dec 8
@@ -66,3 +66,5 @@ Scope boundaries: no database, authentication, deployment, queues or streaming.
 - [x] FEN setup, full practice promotion, and handoff between practice and review
 - [x] Review history filters, downloadable reports, and cancellation of pending requests
 - [x] Browser smoke coverage for those workflows against the real engine
+- [x] Saved voice and speed settings, sentence playback, and spoken chess notation
+- [x] Best-move, reply, and variation arrows with board rotation and a saved toggle
