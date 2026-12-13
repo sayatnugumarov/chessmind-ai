@@ -10,7 +10,7 @@ from ..pgn import MoveRecord
 from .llm import LLM, LLMError
 from .board_facts import describe_line, describe_move, mentioned_moves, normalize_san, piece_list
 from .mate_facts import explain_checkmate, final_mate_in_line, why_move_allowed_mate
-from .prompts import FIX_MOVES, explain_system
+from .prompts import FIX_MOVES, baseline_system, explain_system
 
 
 def format_eval(e: schemas.Evaluation) -> str:
@@ -230,3 +230,27 @@ def explain_move(
     except LLMError as e:
         return fallback(str(e))
     return fallback(f"LLM mentioned moves not in the engine analysis: {', '.join(bad)}.")
+
+
+def explain_move_baseline(move: MoveRecord, llm: LLM, language: str = "en") -> tuple[str, str | None]:
+    """Evaluation baseline: the same LLM, given only the position and the move.
+
+    No Stockfish facts, no board facts, no move check and no template fallback,
+    so the comparison shows what the engine grounding adds. Returns (answer, error).
+    """
+    user = (
+        "Explain this move to the player.\n\n"
+        f"Position before the move (FEN): {move.fen_before}\n"
+        f"Side to move: {move.color}\n"
+        f"Move number: {move.move_number}\n"
+        f"Move played: {move.san}"
+    )
+    messages = [
+        {"role": "system", "content": baseline_system(language)},
+        {"role": "user", "content": user},
+    ]
+    try:
+        reply = llm.chat(messages)
+    except LLMError as e:
+        return "", str(e)
+    return reply.content, (None if reply.content else "LLM returned an empty answer.")
