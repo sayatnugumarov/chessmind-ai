@@ -18,6 +18,7 @@ from .coach.llm import LLM, get_llm
 from .config import settings
 from .engine import Engine
 from .pgn import ParsedGame, PGNError, parse_pgn
+from .ratelimit import RateLimiter, client_key
 
 log = logging.getLogger("chessmind")
 
@@ -37,6 +38,7 @@ def create_app(
     llm: "LLM | None | object" = _DEFAULT,
     language: str | None = None,
     static_dir: str | None = None,
+    explain_limit: int | None = None,
 ) -> FastAPI:
     """Pass `engine`/`llm` in tests; otherwise real Stockfish and the configured LLM are used."""
 
@@ -56,6 +58,9 @@ def create_app(
     app.state.engine = engine
     app.state.llm = get_llm() if llm is _DEFAULT else llm
     app.state.language = language or settings.coach_language
+    app.state.explain_limiter = RateLimiter(
+        settings.explain_limit_per_hour if explain_limit is None else explain_limit
+    )
     app.state.games: dict[str, GameRecord] = {}  # in-memory; lost on restart (fine for MVP)
     app.add_middleware(
         CORSMiddleware,
@@ -103,7 +108,12 @@ def create_app(
         if body.ply > len(record.parsed.moves):
             raise HTTPException(status_code=422, detail=f"ply must be 1..{len(record.parsed.moves)}")
         if body.ply in record.explanations:
-            return record.explanations[body.ply]
+            return record.explanations[body.ply]  # cached: free, not counted
+        if not request.app.state.explain_limiter.allow(client_key(request, settings.trust_proxy)):
+            raise HTTPException(
+                status_code=429,
+                detail="Слишком много объяснений за час. Попробуйте позже или разверните приложение локально.",
+            )
 
         analysis = _ensure_analysis(request, record, settings.engine_time_limit)[body.ply - 1]
         move = record.parsed.moves[body.ply - 1]
