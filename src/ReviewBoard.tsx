@@ -30,11 +30,12 @@ interface Props {
   explanation: Explanation | null
   disabled: boolean
   flipped: boolean
+  onPractice: (fen: string) => void
   onFlip: () => void
   onSelect: (ply: number) => void
 }
 
-export function ReviewBoard({ game, move, ply, explanation, hypothetical, disabled, flipped, onFlip, onSelect }: Props) {
+export function ReviewBoard({ game, move, ply, explanation, hypothetical, disabled, flipped, onFlip, onSelect, onPractice }: Props) {
   const [before, setBefore] = useState(false)
   const [preview, setPreview] = useState<Preview | null>(null)
   const [context, setContext] = useState({ move, explanation, hypothetical })
@@ -98,6 +99,7 @@ export function ReviewBoard({ game, move, ply, explanation, hypothetical, disabl
       <button onClick={onFlip}><ArrowDownUp size={16}/>Перевернуть</button>
       <button disabled={disabled || !game || ply === game.moves.length} onClick={() => onSelect(ply + 1)}>Вперёд<ChevronRight size={17}/></button>
     </div>
+    {game && <button className="secondary start-position" onClick={() => onPractice(board.fen())}>Разыграть эту позицию</button>}
     {game && <p className="hint">На доске используйте ← и → для перехода между ходами.</p>}
     {!!lines.length && <div className="line-preview">
       {lines.map(line => {

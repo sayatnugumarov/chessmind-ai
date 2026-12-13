@@ -11,6 +11,7 @@ const promotionNames: Record<string, string> = { q: 'Ферзь', r: 'Ладья
 
 function App(){
   const [mode,setMode]=useState<'review'|'practice'>('review')
+  const [reviewPgn, setReviewPgn] = useState('')
   const [game,setGame]=useState(new Chess())
   const [selected,setSelected]=useState<Square|null>(null)
   const [promotion, setPromotion] = useState<Move[]>([])
@@ -57,6 +58,18 @@ function App(){
       setFenError('Проверьте запись FEN. Нужны все шесть полей позиции.')
     }
   }
+  function practicePosition(fen: string) {
+    update(new Chess(fen))
+    setMode('practice')
+    requestAnimationFrame(() => document.getElementById('practice-heading')?.focus())
+  }
+
+  function reviewPracticeGame() {
+    setReviewPgn(game.pgn())
+    setMode('review')
+    requestAnimationFrame(() => document.getElementById('pgn')?.focus())
+  }
+
   async function analyze(){const id=++request.current;setLoading(true);setError('');try{const result=await analyzePosition(game.fen());if(id===request.current)setAnalysis(result)}catch{if(id===request.current)setError('Не удалось выполнить анализ. Попробуйте ещё раз.')}finally{if(id===request.current)setLoading(false)}}
   async function copy(){try{await navigator.clipboard.writeText(game.fen());setCopied(true)}catch{setError('Не удалось скопировать FEN. Выделите его в поле под доской.')}}
   const status=game.isCheckmate()?'Мат':game.isDraw()?'Ничья':game.isCheck()?'Шах':'Партия идёт'
@@ -67,10 +80,10 @@ function App(){
       <button aria-pressed={mode === 'practice'} onClick={() => setMode('practice')}><Flag size={18}/>Свободная доска</button>
     </nav>
   </aside><main>
-    <section className="heading"><div><h1>{mode === 'review' ? 'Разбор партии' : 'Свободная доска'}</h1>
+    <section className="heading"><div><h1 id="practice-heading" tabIndex={-1}>{mode === 'review' ? 'Разбор партии' : 'Свободная доска'}</h1>
       <p>{mode === 'review' ? 'Загрузите свою партию или откройте демо, чтобы разобрать ходы с тренером.' : 'Выберите фигуру и поле, чтобы разыграть позицию.'}</p>
     </div></section>
-    <div hidden={mode!=='review'}><GameReview visible={mode==='review'}/></div>
+    <div hidden={mode!=='review'}><GameReview visible={mode==='review'} pgn={reviewPgn} onPgnChange={setReviewPgn} onPractice={practicePosition}/></div>
     <div className="workspace" hidden={mode!=='practice'}><section className="board-panel" aria-label="Шахматная доска">
       <div className="player"><b>♚</b><div>{flipped?'Белые фигуры':'Чёрные фигуры'}<small>Игра на одной доске</small></div><span>{status}</span></div>
       <div className="board">{ranks.flatMap((rank,ri)=>[...files].map((file,fi)=>{const square=`${file}${rank}` as Square,piece=game.get(square);return <button key={square} aria-label={`${square}${piece?` ${piece.color==='w'?'белые':'чёрные'} ${piece.type}`:''}`} aria-pressed={selected===square} disabled={promotion.length > 0} onClick={()=>click(square)} className={`square ${(file.charCodeAt(0)-97+rank)%2===0?'light':'dark'} ${selected===square?'selected':''} ${last?.from===square||last?.to===square?'last':''}`}>
@@ -97,7 +110,7 @@ function App(){
     </section><aside className="right-panel"><section className="analysis-card"><div className="card-top"><span><Sparkles size={21}/></span><small>ВАШ ШАХМАТНЫЙ ПОМОЩНИК</small></div><h2>Поймите позицию.</h2><p className="description">Учебные подсказки для текущей позиции.</p>
       <div className="analysis-content" aria-live="polite" aria-busy={loading}>{loading?<div className="empty"><LoaderCircle className="spin" size={32}/><h3>Рассматриваем позицию…</h3><p>Готовим учебные подсказки.</p></div>:analysis?<div className="result"><div className="result-label"><Lightbulb size={15}/>НА ЧТО ОБРАТИТЬ ВНИМАНИЕ</div><h3>{analysis.title}</h3><p>{analysis.explanation}</p><ul>{analysis.tips.map(tip=><li key={tip}>{tip}</li>)}</ul></div>:<div className="empty"><div className="orbit"><BrainCircuit size={32}/></div><h3>Подсказка по позиции</h3><p>Сделайте ход или исследуйте начальную позицию с помощью подсказок.</p></div>}</div>
       {error&&<p className="error" role="alert">{error}</p>}<button className="analyze" disabled={loading} onClick={analyze}>{loading?<LoaderCircle className="spin" size={18}/>:<Sparkles size={18}/>}<span>{loading?'Анализируем…':'Анализировать позицию'}</span><ArrowUpRight size={18}/></button><p className="demo-note">Демонстрационные подсказки · без подключения к ИИ</p>
-    </section><section className="history-card"><div className="section-title"><h3><Flag size={16}/>История ходов</h3><span>{history.length} полуходов</span></div><div className="move-head"><span>№</span><span>Белые</span><span>Чёрные</span></div><div className="move-list">{history.length?Array.from({length:Math.ceil(history.length/2)},(_,i)=><div className="move-row" key={i}><span>{i+1}.</span><span>{history[i*2]}</span><span>{history[i*2+1]||'—'}</span></div>):<p className="history-empty">Первый ход — начало истории.<br/><span>Сыграйте его на доске.</span></p>}</div></section></aside></div>
+    </section><section className="history-card"><div className="section-title"><h3><Flag size={16}/>История ходов</h3><span>{history.length} полуходов</span></div><div className="move-head"><span>№</span><span>Белые</span><span>Чёрные</span></div><div className="move-list">{history.length?Array.from({length:Math.ceil(history.length/2)},(_,i)=><div className="move-row" key={i}><span>{i+1}.</span><span>{history[i*2]}</span><span>{history[i*2+1]||'—'}</span></div>):<p className="history-empty">Первый ход — начало истории.<br/><span>Сыграйте его на доске.</span></p>}</div><button className="secondary start-position" disabled={!history.length} onClick={reviewPracticeGame}>Перенести партию в разбор PGN</button></section></aside></div>
     <footer><span>CHESSMIND AI</span></footer>
   </main></div>
 }

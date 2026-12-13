@@ -11,8 +11,12 @@ import { LoaderCircle, Sparkles } from 'lucide-react'
 import { api, ApiError, classifications, formatEvaluation, type Game, type Review, type Explanation } from './api'
 
 
-export default function GameReview({ visible }: { visible: boolean }) {
-  const [pgn, setPgn] = useState('')
+export default function GameReview({ visible, pgn, onPgnChange, onPractice }: {
+  visible: boolean
+  pgn: string
+  onPgnChange: (pgn: string) => void
+  onPractice: (fen: string) => void
+}) {
   const [game, setGame] = useState<Game | null>(null)
   const [review, setReview] = useState<Review | null>(null)
   const [explanation, setExplanation] = useState<Explanation | null>(null)
@@ -89,7 +93,7 @@ export default function GameReview({ visible }: { visible: boolean }) {
   const current = game?.moves.find(m => m.ply === ply)
   const move = review?.moves.find(m => m.ply === ply)
   return <div className="review-layout">
-    <ImportGame pgn={pgn} onPgnChange={setPgn} onUpload={() => upload(pgn)} busy={busy} health={health} onCheckHealth={() => setHealthCheck(check => check + 1)}
+    <ImportGame pgn={pgn} onPgnChange={onPgnChange} onUpload={() => upload(pgn)} busy={busy} health={health} onCheckHealth={() => setHealthCheck(check => check + 1)}
       onDemo={() => {
         setExpired(false); setHypothetical(null); setGame(demoGame); setReview(null); setExplanation(null); setPly(3); setError('')
       }}/>
@@ -100,7 +104,7 @@ export default function GameReview({ visible }: { visible: boolean }) {
         Восстановить партию
       </button>
     </div>}
-    <div className="workspace"><div className="review-position"><ReviewBoard game={game} move={current} ply={ply} explanation={explanation} hypothetical={hypothetical} disabled={busy === 'upload'} flipped={flipped} onFlip={() => setFlipped(!flipped)} onSelect={select}/>
+    <div className="workspace"><div className="review-position"><ReviewBoard game={game} move={current} ply={ply} explanation={explanation} hypothetical={hypothetical} disabled={busy === 'upload'} flipped={flipped} onFlip={() => setFlipped(!flipped)} onSelect={select} onPractice={onPractice}/>
       {game && review && <EvaluationTimeline game={game} review={review} ply={ply} disabled={busy === 'upload'} onSelect={select}/>}
     </div><aside className="right-panel"><section className="analysis-card"><div className="card-top"><span><Sparkles size={21}/></span><small>РАЗБОР ПАРТИИ</small></div><h2>Найдите важный момент.</h2><p className="description">Stockfish оценит ходы, а тренер объяснит выбранный ход.</p>{!demo && <button className="analyze review-analyze" disabled={!game?.moves.length || !!busy || expired} onClick={analyze}>{busy==='analyze' && <LoaderCircle className="spin" size={18}/>} {busy==='analyze'?'Анализируем партию…':'Анализировать партию'}</button>}
       {busy==='analyze'&&<p className="hint" role="status">Обычно 5–10 секунд; длинная партия потребует больше времени.</p>}
