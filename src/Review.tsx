@@ -1,3 +1,4 @@
+import './review-layout.css'
 import { downloadReview } from './reviewReport'
 import { MoveHistory } from './MoveHistory'
 import { EvaluationTimeline } from './EvaluationTimeline'
@@ -126,8 +127,8 @@ export default function GameReview({ visible, pgn, onPgnChange, onPractice }: {
         Восстановить партию
       </button>
     </div>}
-    <div className="workspace"><div className="review-position"><ReviewBoard game={game} move={current} reviewed={move} ply={ply} explanation={explanation} hypothetical={hypothetical} disabled={busy === 'upload'} flipped={flipped} onFlip={() => setFlipped(!flipped)} onSelect={select} onPractice={onPractice}/>
-      {game && review && <EvaluationTimeline game={game} review={review} ply={ply} disabled={busy === 'upload'} onSelect={select}/>}
+    <div className="workspace review-workspace"><div className="review-position"><ReviewBoard game={game} move={current} reviewed={move} ply={ply} explanation={explanation} hypothetical={hypothetical} disabled={busy === 'upload'} flipped={flipped} onFlip={() => setFlipped(!flipped)} onSelect={select} onPractice={onPractice}/>
+
     </div><aside className="right-panel"><section className="analysis-card"><div className="card-top"><span><Sparkles size={21}/></span><small>РАЗБОР ПАРТИИ</small></div><h2>Найдите важный момент.</h2><p className="description">Stockfish оценит ходы, а тренер объяснит выбранный ход.</p>{!demo && <button className="analyze review-analyze" disabled={!game?.moves.length || !!busy || expired} onClick={analyze}>{busy==='analyze' && <LoaderCircle className="spin" size={18}/>} {busy==='analyze'?'Анализируем партию…':'Анализировать партию'}</button>}
       {busy==='analyze'&&<p className="hint" role="status">Обычно 5–10 секунд; длинная партия потребует больше времени.</p>}
       {review&&<div className="critical"><strong>Критические моменты</strong><div>{review.critical_moments.length?review.critical_moments.map(p=>{const m=game?.moves.find(m=>m.ply===p);return <button key={p} disabled={busy==='upload'} className="secondary" onClick={()=>select(p)}>{m?`${m.move_number}${m.color==='white'?'.':'…'} ${m.san}`:`Полуход ${p}`}</button>}):<p>Ошибок и грубых ошибок не найдено.</p>}</div></div>}
@@ -137,7 +138,9 @@ export default function GameReview({ visible, pgn, onPgnChange, onPractice }: {
       {ply===0&&<p className="hint">Выберите ход, чтобы получить объяснение.</p>}
       {demo && ply > 0 && <div className="result"><div className="result-label">ДЕМОНСТРАЦИОННЫЙ РАЗБОР</div><p>{demoNotes[ply]}</p>{visible && <Narration key={ply} text={demoNotes[ply]}/>}</div>}
       {explanation&&<div className="result" aria-live="polite"><div className="result-label">{explanation.llm_used?'ОБЪЯСНЕНИЕ ИИ':'ОБЪЯСНЕНИЕ ПО ДАННЫМ ДВИЖКА'}</div><p className="coach-text">{explanation.explanation}</p>{visible && <Narration key={explanation.ply} text={explanation.explanation}/>}{!explanation.llm_used&&<p className="fallback-note">ИИ недоступен. Показано шаблонное объяснение.{explanation.error && ` Причина: ${explanation.error}`}</p>}{explanation.facts.best_lines[0]&&<p><strong>Лучший вариант:</strong> {explanation.facts.best_lines[0].moves_san.join(' → ')}</p>}<p><strong>Продолжение после хода:</strong> {explanation.facts.reply_line?.moves_san.join(' → ') || 'Партия завершена'}</p></div>}
-    </section>{visible && game && <VoiceCoach key={`voice-${game.game_id}-${ply}`} game={game} ply={ply} review={review} explanation={explanation} onSelect={select} onVariation={variation => { setHypothetical({ ...variation }); document.getElementById('review-board')?.scrollIntoView({ block: 'nearest' }) }} disabled={!!busy || expired}/>}
+    </section>
+      {game && review && <EvaluationTimeline game={game} review={review} ply={ply} disabled={busy === 'upload'} onSelect={select}/>}
+    {visible && game && <VoiceCoach key={`voice-${game.game_id}-${ply}`} game={game} ply={ply} review={review} explanation={explanation} onSelect={select} onVariation={variation => { setHypothetical({ ...variation }); document.getElementById('review-board')?.scrollIntoView({ block: 'nearest' }) }} disabled={!!busy || expired}/>}
     {current && <PositionCheck key={`check-${game?.game_id}-${ply}`} move={current}/>}
     <MoveHistory key={game?.game_id ?? 'no-game'} game={game} review={review} ply={ply} disabled={busy === 'upload'} onSelect={select}/></aside></div>
   </div>

@@ -102,6 +102,26 @@ try {
   const timeline = page.getByRole('region', { name: 'Оценка партии' })
   await timeline.waitFor()
   assert.equal(await timeline.getByRole('button').count(), 5)
+  await page.setViewportSize({ width: 1280, height: 620 })
+  const desktopLayout = await review.evaluate(node => {
+    const position = node.querySelector('.review-position')
+    const board = position.querySelector('.board')
+    const right = node.querySelector('.right-panel')
+    right.style.minHeight = '1600px'
+    const anchor = scrollY + position.getBoundingClientRect().top - 16
+    scrollTo(0, anchor + 180)
+    const paneTop = position.getBoundingClientRect().top
+    const boardBox = board.getBoundingClientRect()
+    const model = getComputedStyle(position).position
+    right.style.removeProperty('min-height')
+    scrollTo(0, 0)
+    return { paneTop, boardHeight: boardBox.height, boardBottom: boardBox.bottom, model }
+  })
+  assert.equal(desktopLayout.model, 'sticky')
+  assert.ok(Math.abs(desktopLayout.paneTop - 16) <= 1)
+  assert.ok(desktopLayout.boardHeight <= 620 - 176)
+  assert.ok(desktopLayout.boardBottom <= 620)
+  await page.setViewportSize({ width: 1400, height: 900 })
   const history = review.getByRole('region', { name: 'История партии' })
   await history.getByRole('button', { name: 'Критические', exact: true }).click()
   assert.ok(await history.locator('.review-move').count() < 4)
@@ -229,6 +249,7 @@ try {
   assert.equal(await page.getByLabel('Текущая позиция FEN').inputValue(), customFen)
   await page.setViewportSize({ width: 390, height: 844 })
   await button('Разбор PGN').click()
+  assert.equal(await review.locator('.review-position').evaluate(node => getComputedStyle(node).position), 'static')
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Horizontal overflow on mobile')
   await page.getByRole('checkbox', { name: 'Стрелки' }).uncheck()
   await page.reload()
