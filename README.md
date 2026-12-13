@@ -125,6 +125,19 @@ play and undo. The promotion menu offers all four legal pieces. Use **Разыг
 позицию** to try the board you are viewing in a review, or **Перенести партию в
 разбор PGN** to copy practice moves to the review form.
 
+### Review layout and evaluation bar
+
+On a wide display, the board stays in view while you scroll through the analysis.
+The layout uses the viewport height to size the board, and the position panel can scroll
+internally if there are more variation controls than fit. At widths up to 950 px,
+the board and analysis stack and scroll together.
+
+After analysis, the vertical bar beside the board shows the evaluation of the position
+on screen. Use **До хода** and **После хода** to compare the scores. Flipping changes
+which end shows White while the score stays from White's point of view. An even position
+splits the bar in half. The exact score appears in text below the board. During a
+variation preview the bar is empty because the API does not score each replayed step.
+
 ### Voice and board arrows
 
 Click **Озвучить объяснение** to hear the coach sentence by sentence. The coach says
@@ -150,6 +163,7 @@ npm.cmd ci
 npm.cmd run build
 node --experimental-strip-types scripts/test-coach-commands.mjs
 node --experimental-strip-types scripts/test-speech.mjs
+node --experimental-strip-types scripts/test-evaluation.mjs
 ```
 
 With the frontend and the Stockfish-backed API running, set the browser executable and run
@@ -168,7 +182,7 @@ speech APIs to verify the controls and state transitions.
 | Document | Contents |
 | --- | --- |
 | [PLAN.md](PLAN.md) | Status at v1.0 and what is not done |
-| [DECISIONS.md](DECISIONS.md) | Technical choices and trade-offs (D1–D14) |
+| [DECISIONS.md](DECISIONS.md) | Technical choices and trade-offs |
 | [backend/API.md](backend/API.md) | API contract maintained with the backend |
 | [CLAUDE.md](CLAUDE.md) | Instructions for coding agents (also used as AGENTS.md) |
 | [agent-logs/](agent-logs/) | Key agent sessions |

@@ -160,3 +160,19 @@ The first run's numbers were not trusted until flagged answers were read:
   shown looked "invented" → the engine lines are stored with each answer and reused when regrading.
 The agent wrote all three bugs; the first two were found by reading flagged answers, the third because
 a number changed in an implausible way after a fix. The final numbers come from a fresh run after the fixes.
+
+## D18 — Sticky review board with a viewport-height budget (2026-12-14)
+
+Keep the board and its position controls in a sticky column on wide, sufficiently tall
+screens. Put the evaluation timeline in the analysis column. Cap the board column using
+`100dvh - 11rem` to leave room for controls and use an internal scrollbar for longer
+variation lists. Keep narrow layouts in a single scrolling column. At 1280 × 620 the board
+fits at 409 px square and the panel stays 16 px from the top while scrolling.
+
+## D19 — White-relative evaluation bar (2026-12-14)
+
+Map centipawns to White's share with `50 + 50 × tanh(cp / 400)`. The center stays sensitive
+to small swings and large leads taper near the ends, while the text keeps the exact score.
+Mate fills the winning side, using the centipawn sign for an already-mated position. Flip
+the visual alignment only. Leave the rail empty when the position has no score and reserve
+its width so the board does not shift when analysis arrives.
