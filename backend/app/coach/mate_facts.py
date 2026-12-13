@@ -19,8 +19,16 @@ def _attackers(board: chess.Board, color: chess.Color, sq: int) -> list[str]:
     return [_piece_at(board, a) for a in sorted(board.attackers(color, sq))]
 
 
-def explain_checkmate(board: chess.Board) -> dict | None:
-    """Reasons why the side to move is checkmated; None if it is not checkmate."""
+def checkmate_squares(board: chess.Board) -> dict | None:
+    """Structured geometry of a checkmate (squares as names like "e1"); None if not mate.
+
+    Used both for the board highlights sent to the frontend and, via explain_checkmate,
+    for the text given to the LLM, so the two can never disagree.
+    {"king": "e1", "checkers": ["h4"], "block_squares": ["f2", "g3"],
+     "escapes": [{"square": "f2", "reason": "attacked", "by": ["h4"]}, ...]}
+    reason is "own_piece" (blocked by the king's own piece), "attacked", or
+    "protected_enemy" (an enemy piece the king cannot take because it is defended).
+    """
     if not board.is_checkmate():
         return None
     defender = board.turn
@@ -34,28 +42,58 @@ def explain_checkmate(board: chess.Board) -> dict | None:
 
     escapes = []
     for sq in sorted(chess.SquareSet(chess.BB_KING_ATTACKS[king])):
-        name = chess.square_name(sq)
         piece = board.piece_at(sq)
         if piece and piece.color == defender:
-            escapes.append(f"{name}: occupied by own {PIECE_NAMES[piece.piece_type]}")
+            escapes.append({"square": chess.square_name(sq), "reason": "own_piece", "by": []})
             continue
-        by = _attackers(no_king, attacker, sq)
-        if piece:  # enemy piece the king cannot take because it is protected
-            escapes.append(f"{name}: {PIECE_NAMES[piece.piece_type]} there is protected by " + ", ".join(by))
-        else:
-            escapes.append(f"{name}: attacked by " + ", ".join(by))
+        by = [chess.square_name(a) for a in sorted(no_king.attackers(attacker, sq))]
+        escapes.append({
+            "square": chess.square_name(sq),
+            "reason": "protected_enemy" if piece else "attacked",
+            "by": by,
+        })
 
     checkers = sorted(board.checkers())
+    block = []
+    if len(checkers) == 1:
+        block = [chess.square_name(s) for s in sorted(chess.SquareSet(chess.between(checkers[0], king)))]
+    return {
+        "king": chess.square_name(king),
+        "checkers": [chess.square_name(c) for c in checkers],
+        "block_squares": block,
+        "escapes": escapes,
+    }
+
+
+def explain_checkmate(board: chess.Board) -> dict | None:
+    """Reasons why the side to move is checkmated, as text for the LLM; None if not mate."""
+    geo = checkmate_squares(board)
+    if geo is None:
+        return None
+    defender = board.turn
+    sq = chess.parse_square
+
+    escapes = []
+    for e in geo["escapes"]:
+        name = e["square"]
+        if e["reason"] == "own_piece":
+            escapes.append(f"{name}: occupied by own {PIECE_NAMES[board.piece_type_at(sq(name))]}")
+            continue
+        by = ", ".join(_piece_at(board, sq(a)) for a in e["by"])
+        if e["reason"] == "protected_enemy":
+            escapes.append(f"{name}: {PIECE_NAMES[board.piece_type_at(sq(name))]} there is protected by {by}")
+        else:
+            escapes.append(f"{name}: attacked by {by}")
+
     result = {
-        "mated_king": f"{color_name(defender)} king {chess.square_name(king)}",
-        "checking_pieces": [_piece_at(board, c) for c in checkers],
+        "mated_king": f"{color_name(defender)} king {geo['king']}",
+        "checking_pieces": [_piece_at(board, sq(c)) for c in geo["checkers"]],
         "king_escape_squares": escapes,
     }
-    if len(checkers) == 1:
-        c = checkers[0]
-        between = list(chess.SquareSet(chess.between(c, king)))
-        if between:
-            names = " ".join(chess.square_name(s) for s in sorted(between))
+    if len(geo["checkers"]) == 1:
+        c = sq(geo["checkers"][0])
+        if geo["block_squares"]:
+            names = " ".join(geo["block_squares"])
             result["block"] = f"check could only be blocked on {names}, but no {color_name(defender)} piece can move there"
         else:
             result["block"] = "adjacent or knight check: cannot be blocked"
