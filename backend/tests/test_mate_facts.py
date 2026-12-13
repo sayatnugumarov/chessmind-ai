@@ -55,3 +55,24 @@ def test_final_mate_in_line():
     board = chess.Board(FOOLS.moves[3].fen_before)
     found = final_mate_in_line(board, ["Qh4#"])
     assert found is not None and found[1] == "Qh4#" and found[0].is_checkmate()
+
+
+def test_checkmate_squares_fools_mate():
+    from app.coach.mate_facts import checkmate_squares
+
+    geo = checkmate_squares(chess.Board(FOOLS.moves[3].fen_after))
+    assert geo["king"] == "e1" and geo["checkers"] == ["h4"]
+    assert geo["block_squares"] == ["f2", "g3"]
+    by_square = {e["square"]: e for e in geo["escapes"]}
+    assert by_square["f2"] == {"square": "f2", "reason": "attacked", "by": ["h4"]}
+    assert by_square["d2"]["reason"] == "own_piece" and by_square["d2"]["by"] == []
+
+
+def test_checkmate_squares_protected_checker_and_none():
+    from app.coach.mate_facts import checkmate_squares
+
+    geo = checkmate_squares(chess.Board(SCHOLARS.moves[6].fen_after))
+    f7 = next(e for e in geo["escapes"] if e["square"] == "f7")
+    assert f7 == {"square": "f7", "reason": "protected_enemy", "by": ["c4"]}
+    assert geo["block_squares"] == []
+    assert checkmate_squares(chess.Board()) is None

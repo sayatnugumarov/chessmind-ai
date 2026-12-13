@@ -139,3 +139,24 @@ the red `d8 → h4` reply, the blue variation arrow, flip coordinates, mobile si
 the saved toggle. During publication, Codex initially used `frontend/voice-arrows` on the
 shared remote. Git rejected the name because `frontend` already exists there, so the remote
 branch became `frontend-voice-arrows`.
+
+## D15 — Evaluate explanations: grounded coach vs. the same LLM without facts (2026-12-10)
+The AI feature is evaluated on `/explain`, which already works end to end, instead of waiting for `/api/ask`.
+Baseline = the same model, persona, language and length rules, given only the FEN and the move
+(`explain_move_baseline`). Ground truth = Stockfish labels at 0.3 s/position, computed at run time.
+Answers are graded by simple rules (`eval/metrics.py`), not by an LLM judge, so every pass/fail can be
+explained; a blind A/B sheet adds human 1–5 scores. 14 positions × 2 repeats.
+**Why:** the claim of the project is that grounding makes explanations correct; comparing against the
+same model without grounding isolates exactly that. **Result:** 93% vs 14% fully correct
+(eval/README.md). **Trade-off:** a small, opening-heavy set; rule-based checks have known errors,
+listed in eval/README.md.
+
+## D16 — Evaluation grading bugs found by reading answers by hand (2026-12-10)
+The first run's numbers were not trusted until flagged answers were read:
+- The verdict check missed the baseline's garbled "блут" (blunder): unfair to the baseline → stems added.
+- A forced mate in 2 (Legal trap) did not count as a mate case, so the coach's correct "this allows mate"
+  was graded as a false claim → any forced mate Stockfish finds now counts.
+- Regrading re-ran Stockfish, whose lines differ slightly between searches, so moves the coach had been
+  shown looked "invented" → the engine lines are stored with each answer and reused when regrading.
+The agent wrote all three bugs; the first two were found by reading flagged answers, the third because
+a number changed in an implausible way after a fix. The final numbers come from a fresh run after the fixes.

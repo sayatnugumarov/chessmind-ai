@@ -88,6 +88,29 @@ class EngineLine(BaseModel):
     moves_san: list[str]
 
 
+class MateEscape(BaseModel):
+    square: str
+    reason: Literal["own_piece", "attacked", "protected_enemy"]
+    by: list[str] = Field(..., description="Squares of the attacking pieces (empty for own_piece).")
+
+
+class MateFacts(BaseModel):
+    """Why a mating position is mate, as squares the board can highlight."""
+
+    source: Literal["played_move", "reply_line", "best_line"] = Field(
+        ..., description="Which line ends in the mate: the move itself, the opponent's reply, or the best line."
+    )
+    fen: str = Field(..., description="The checkmated position.")
+    king: str
+    checkers: list[str]
+    block_squares: list[str] = Field(..., description="Squares where the check could be blocked (none can be used).")
+    escapes: list[MateEscape]
+    defences_before: list[str] = Field(
+        default_factory=list,
+        description="SAN moves that would have stopped this mate if the played move had not been made.",
+    )
+
+
 class EngineFacts(BaseModel):
     fen_before: str
     played_san: str
@@ -98,6 +121,9 @@ class EngineFacts(BaseModel):
     best_lines: list[EngineLine] = Field(..., description="Top engine lines before the move.")
     reply_line: EngineLine | None = Field(
         None, description="Engine's best continuation after the played move."
+    )
+    mate: MateFacts | None = Field(
+        None, description="Set when the move, the reply line or the best line ends in checkmate."
     )
 
 

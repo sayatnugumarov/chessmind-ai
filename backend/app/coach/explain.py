@@ -9,8 +9,8 @@ from ..analysis import EngineLike, line_to_san, to_eval
 from ..pgn import MoveRecord
 from .llm import LLM, LLMError
 from .board_facts import describe_line, describe_move, mentioned_moves, normalize_san, piece_list
-from .mate_facts import explain_checkmate, final_mate_in_line, why_move_allowed_mate
-from .prompts import FIX_MOVES, explain_system
+from .mate_facts import checkmate_squares, explain_checkmate, final_mate_in_line, why_move_allowed_mate
+from .prompts import FIX_MOVES, baseline_system, explain_system
 
 
 def format_eval(e: schemas.Evaluation) -> str:
@@ -52,7 +52,7 @@ def build_facts(
         if reply.pv
         else None
     )
-    return schemas.EngineFacts(
+    facts = schemas.EngineFacts(
         fen_before=move.fen_before,
         played_san=move.san,
         classification=analysis.classification,
@@ -62,6 +62,33 @@ def build_facts(
         best_lines=best_lines,
         reply_line=reply_line,
     )
+    facts.mate = board_mate(move, facts)
+    return facts
+
+
+def board_mate(move: MoveRecord, facts: schemas.EngineFacts) -> schemas.MateFacts | None:
+    """The checkmate to highlight on the board, if any.
+
+    Priority: the played move mates; else the opponent's reply line ends in mate (the
+    lesson of a blunder); else the best line ends in mate (the missed win).
+    """
+    board_before = chess.Board(move.fen_before)
+    board_after = chess.Board(move.fen_after)
+    played = chess.Move.from_uci(move.uci)
+    found, source, defences = None, None, []
+    if board_after.is_checkmate():
+        found, source = board_after, "played_move"
+    elif facts.reply_line and (hit := final_mate_in_line(board_after, facts.reply_line.moves_san)):
+        found, source = hit[0], "reply_line"
+        if len(facts.reply_line.moves_san) == 1:
+            why = why_move_allowed_mate(board_before, played, hit[1]) or {}
+            defences = why.get("defences_that_existed_before", [])
+    elif facts.best_lines and (hit := final_mate_in_line(board_before, facts.best_lines[0].moves_san)):
+        found, source = hit[0], "best_line"
+    if found is None:
+        return None
+    geo = checkmate_squares(found)
+    return schemas.MateFacts(source=source, fen=found.fen(), defences_before=defences, **geo)
 
 
 def facts_for_prompt(move: MoveRecord, facts: schemas.EngineFacts, language: str = "en") -> str:
@@ -230,3 +257,27 @@ def explain_move(
     except LLMError as e:
         return fallback(str(e))
     return fallback(f"LLM mentioned moves not in the engine analysis: {', '.join(bad)}.")
+
+
+def explain_move_baseline(move: MoveRecord, llm: LLM, language: str = "en") -> tuple[str, str | None]:
+    """Evaluation baseline: the same LLM, given only the position and the move.
+
+    No Stockfish facts, no board facts, no move check and no template fallback,
+    so the comparison shows what the engine grounding adds. Returns (answer, error).
+    """
+    user = (
+        "Explain this move to the player.\n\n"
+        f"Position before the move (FEN): {move.fen_before}\n"
+        f"Side to move: {move.color}\n"
+        f"Move number: {move.move_number}\n"
+        f"Move played: {move.san}"
+    )
+    messages = [
+        {"role": "system", "content": baseline_system(language)},
+        {"role": "user", "content": user},
+    ]
+    try:
+        reply = llm.chat(messages)
+    except LLMError as e:
+        return "", str(e)
+    return reply.content, (None if reply.content else "LLM returned an empty answer.")
