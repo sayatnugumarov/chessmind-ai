@@ -226,3 +226,6 @@ dist/
 *.tsbuildinfo
 .env.local
 .env.*.local
+
+# Evaluation: blind-scoring key stays local until both members have scored
+eval/results/blind_key.json
