@@ -39,10 +39,10 @@ More detail: [ARCHITECTURE.md](ARCHITECTURE.md) (Nov 15 snapshot).
 
 ### Not done in v1.0
 - [ ] `/api/ask`: questions about a position with a tool-using coach
-- [ ] `mode=baseline` and the tools-vs-baseline comparison
-- [ ] AI evaluation: dataset + `eval/run_eval.py` + results
+- [x] Baseline mode and the grounded-vs-baseline comparison (on `/explain`, D13) — done Dec 10
+- [x] AI evaluation: 14-position dataset, `eval/run_eval.py`, results in `eval/` — done Dec 10
 - [ ] Final REFLECTION.md in the team's own words (current file is Daryn's Nov 15 checkpoint reflection)
-- [ ] Voice input (speech-to-text)
+- [x] Voice input (speech-to-text) with review commands — Daryn, Dec 8
 - [ ] Systematic browser/accessibility checks; backup demo video
 
 ## Original milestones (for reference)
