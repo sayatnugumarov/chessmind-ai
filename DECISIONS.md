@@ -161,7 +161,7 @@ The first run's numbers were not trusted until flagged answers were read:
 The agent wrote all three bugs; the first two were found by reading flagged answers, the third because
 a number changed in an implausible way after a fix. The final numbers come from a fresh run after the fixes.
 
-## D15 — Online version: one Docker container on Hugging Face Spaces (2026-12-13)
+## D17 — Online version: one Docker container on Hugging Face Spaces (2026-12-13)
 FastAPI also serves the built frontend (`FRONTEND_DIST`), so one container and one URL run everything;
 Stockfish comes from Debian's package. Hosting: Hugging Face Spaces (Docker, free, 2 vCPU) because
 Stockfish needs CPU; Render's free tier has 0.1 CPU. The Space builds `main` from GitHub, so the
