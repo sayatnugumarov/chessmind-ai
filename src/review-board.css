@@ -11,3 +11,11 @@
 .position-check label { display: grid; gap: 5px; }
 .position-check select { max-width: 100%; background: white; padding: 7px; border: 1px solid #bcc8b3; border-radius: 5px; }
 .position-check p:empty { margin: 0; }
+
+.review-board { position: relative; }
+.board-arrow { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
+.board-arrow--best { color: #1d762b; }
+.board-arrow-description { margin: 7px 0; color: #344b36; font-size: .8rem; }
+.board-arrow-description:empty { margin: 0; }
+.arrow-toggle { display: inline-flex; align-items: center; gap: 5px; font-size: .75rem; color: #344b36; cursor: pointer; }
+.arrow-toggle input { accent-color: #354e32; }

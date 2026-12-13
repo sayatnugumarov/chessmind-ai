@@ -126,7 +126,7 @@ export default function GameReview({ visible, pgn, onPgnChange, onPractice }: {
         Восстановить партию
       </button>
     </div>}
-    <div className="workspace"><div className="review-position"><ReviewBoard game={game} move={current} ply={ply} explanation={explanation} hypothetical={hypothetical} disabled={busy === 'upload'} flipped={flipped} onFlip={() => setFlipped(!flipped)} onSelect={select} onPractice={onPractice}/>
+    <div className="workspace"><div className="review-position"><ReviewBoard game={game} move={current} reviewed={move} ply={ply} explanation={explanation} hypothetical={hypothetical} disabled={busy === 'upload'} flipped={flipped} onFlip={() => setFlipped(!flipped)} onSelect={select} onPractice={onPractice}/>
       {game && review && <EvaluationTimeline game={game} review={review} ply={ply} disabled={busy === 'upload'} onSelect={select}/>}
     </div><aside className="right-panel"><section className="analysis-card"><div className="card-top"><span><Sparkles size={21}/></span><small>РАЗБОР ПАРТИИ</small></div><h2>Найдите важный момент.</h2><p className="description">Stockfish оценит ходы, а тренер объяснит выбранный ход.</p>{!demo && <button className="analyze review-analyze" disabled={!game?.moves.length || !!busy || expired} onClick={analyze}>{busy==='analyze' && <LoaderCircle className="spin" size={18}/>} {busy==='analyze'?'Анализируем партию…':'Анализировать партию'}</button>}
       {busy==='analyze'&&<p className="hint" role="status">Обычно 5–10 секунд; длинная партия потребует больше времени.</p>}
