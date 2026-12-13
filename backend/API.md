@@ -79,6 +79,29 @@ If the LLM is down or not configured, the request still succeeds: `llm_used: fal
 `error` says why, and `explanation` is a plain template built from `facts`.
 `best_lines[0]` always starts with the same `best_move_san` shown by `/analyze`.
 
+`facts.mate` (added Dec 13, optional) is `null` unless a checkmate is involved. It is filled when
+the played move mates (`source: "played_move"`), else when the opponent's reply line ends in mate
+(`"reply_line"`), else when the best line ends in mate (`"best_line"`). Example for 2.g4 in the
+fool's mate:
+```json
+"mate": {
+  "source": "reply_line",
+  "fen": "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3",
+  "king": "e1",
+  "checkers": ["h4"],
+  "block_squares": ["f2", "g3"],
+  "escapes": [
+    { "square": "d1", "reason": "own_piece", "by": [] },
+    { "square": "f2", "reason": "attacked", "by": ["h4"] }
+  ],
+  "defences_before": ["g3"]
+}
+```
+`reason`: `own_piece` (blocked by the king's own piece), `attacked` (`by` = attacking squares),
+`protected_enemy` (an enemy piece the king cannot take; `by` = its defenders). Highlight these
+on the board for the position in `fen`. `defences_before` = moves that would have stopped the
+mate before the played move (2.g4 took away g3).
+
 ### `POST /api/ask` — question about a position (**planned, week of Nov 17**)
 Request:
 ```json
