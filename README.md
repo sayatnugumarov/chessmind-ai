@@ -104,6 +104,17 @@ and use **До хода** and **После хода** to compare positions. With
 the board, use the arrow keys to move through the game. After requesting an explanation,
 click a move in an engine line to see the resulting position.
 
+Click **Озвучить объяснение** to hear the coach sentence by sentence. Move notation such as
+`Qh4#` is spoken as words. **Настройки озвучки** remembers the voice and speed in this browser.
+Auto chooses an installed voice for the language, with Natural or Online voices first and
+Google voices next. **Остановить** and changing moves clear the speech queue.
+
+The **Стрелки** switch remembers whether to show arrows. In **До хода**, green shows Stockfish's
+best move after analysis. In **После хода**, red shows the opponent's reply after requesting an
+explanation. Blue shows the move just played in a variation. For example, load
+`1. f3 e5 2. g4 Qh4#`, analyze the game, select `2. g4`, and request an explanation to see
+the red `d8 → h4` arrow. The text beneath the board identifies the displayed arrow.
+
 In **Спросить о ходе**, type a supported command or dictate it in a browser that provides
 speech recognition and grants microphone access. Review the transcription before submitting.
 Examples include **ход 2 чёрных**, **следующая ошибка**, and **что если Nc3?**. The last
@@ -131,6 +142,7 @@ Run the frontend build and command checks from the repository root:
 npm.cmd ci
 npm.cmd run build
 node --experimental-strip-types scripts/test-coach-commands.mjs
+node --experimental-strip-types scripts/test-speech.mjs
 ```
 
 With the frontend and the Stockfish-backed API running, set the browser executable and run

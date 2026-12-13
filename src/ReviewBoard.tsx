@@ -93,10 +93,28 @@ export function ReviewBoard({ game, move, reviewed, ply, explanation, hypothetic
   const moveLabel = move && `${move.move_number}${move.color === 'white' ? '.' : '…'} ${move.san}`
   const label = preview ? `${preview.line} · ${preview.san}` : (move ? `${before ? 'До' : 'После'} хода ${moveLabel}` : 'Начальная позиция')
 
-  const best = reviewed?.best_move_uci
-  const arrow: BoardArrow | null = showArrows && before && !preview && best
-    ? { kind: 'best', uci: best, description: `Зелёная стрелка: лучший ход ${reviewed.best_move_san ?? best}` }
-    : null
+  function visibleArrow(): BoardArrow | null {
+    if (!showArrows) return null
+    if (preview) {
+      return { kind: 'variation', uci: preview.uci, description: `Синяя стрелка: ход в варианте ${preview.san}` }
+    }
+    if (before) {
+      const best = reviewed?.best_move_uci
+      return best
+        ? { kind: 'best', uci: best, description: `Зелёная стрелка: лучший ход ${reviewed.best_move_san ?? best}` }
+        : null
+    }
+
+    const replySan = facts?.reply_line?.moves_san[0]
+    if (!move || !replySan) return null
+    try {
+      const reply = new Chess(move.fen_after).move(replySan)
+      return { kind: 'reply', uci: reply.from + reply.to, description: `Красная стрелка: ответ ${reply.san}` }
+    } catch {
+      return null
+    }
+  }
+  const arrow = visibleArrow()
 
   function side(value: boolean) {
     setBefore(value)

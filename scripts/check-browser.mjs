@@ -53,7 +53,7 @@ try {
   await page.getByText('Настройки озвучки', { exact: true }).click()
   const voiceSelect = page.getByLabel('Голос')
   assert.equal(await voiceSelect.locator('option').count(), 1)
-  await page.evaluate(() => {
+  const loadVoices = () => page.evaluate(() => {
     speechSynthesis.voices = [
       { name: 'Default Russian', lang: 'ru-RU', voiceURI: 'default' },
       { name: 'Google Russian', lang: 'ru-RU', voiceURI: 'google' },
@@ -62,6 +62,7 @@ try {
     ]
     speechSynthesis.dispatchEvent(new Event('voiceschanged'))
   })
+  await loadVoices()
   await voiceSelect.getByRole('option', { name: 'Russian Natural' }).waitFor({ state: 'attached' })
   assert.equal(await voiceSelect.locator('option').count(), 4)
   await button('Озвучить объяснение').click()
@@ -77,6 +78,13 @@ try {
   await button('Озвучить объяснение').click()
   await button('Остановить').click()
   assert.equal(await page.evaluate(() => window.testSpeechCalls.at(-1)), 'cancel')
+  await page.getByText('Настройки озвучки', { exact: true }).click()
+  await voiceSelect.selectOption('google')
+  const speed = page.getByRole('slider', { name: 'Скорость' })
+  await speed.press('ArrowRight')
+  await speed.press('ArrowRight')
+  assert.equal(await speed.inputValue(), '1.05')
+
   await boardSquare('h4, чёрные, ферзь').waitFor()
 
   await page.locator('input[type="file"]').setInputFiles({
@@ -124,7 +132,31 @@ try {
   await page.getByText('Да. Поле g4 свободно.').waitFor()
   await button('Объяснить выбранный ход').click()
   await review.locator('.coach-text').waitFor()
-  await page.locator('.line-preview').getByText('Ответ на сыгранный ход').waitFor()
+  const reply = page.locator('.line-preview > div').filter({ hasText: 'Ответ на сыгранный ход' })
+  await reply.waitFor()
+  const red = board.locator('svg[data-kind="reply"]')
+  await red.waitFor()
+  assert.equal(await red.getAttribute('data-from'), 'd8')
+  assert.equal(await red.getAttribute('data-to'), 'h4')
+  assert.equal(await red.locator('line').getAttribute('x1'), '3.5')
+  assert.equal(await red.locator('line').getAttribute('y1'), '0.5')
+  await review.getByText('Красная стрелка: ответ Qh4#', { exact: true }).waitFor()
+  await button('Перевернуть').click()
+  assert.equal(await red.locator('line').getAttribute('x1'), '4.5')
+  assert.equal(await red.locator('line').getAttribute('y1'), '7.5')
+  await button('Перевернуть').click()
+  await reply.getByRole('button', { name: 'Qh4#', exact: true }).click()
+  const blue = board.locator('svg[data-kind="variation"]')
+  await blue.waitFor()
+  assert.equal(await blue.getAttribute('data-from'), 'd8')
+  assert.equal(await blue.getAttribute('data-to'), 'h4')
+  await button('После хода').click()
+  await red.waitFor()
+  await page.setViewportSize({ width: 390, height: 844 })
+  const smallArrow = await red.boundingBox()
+  assert.ok(smallArrow && smallArrow.width > 240 && smallArrow.width < 390)
+  assert.equal(await red.evaluate(svg => getComputedStyle(svg).pointerEvents), 'none')
+  await page.setViewportSize({ width: 1400, height: 900 })
   const report = page.waitForEvent('download')
   await button('Скачать разбор').click()
   const downloaded = await report
@@ -198,8 +230,18 @@ try {
   await page.setViewportSize({ width: 390, height: 844 })
   await button('Разбор PGN').click()
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Horizontal overflow on mobile')
+  await page.getByRole('checkbox', { name: 'Стрелки' }).uncheck()
+  await page.reload()
+  await button('Открыть демо без сервера').click()
+  assert.equal(await page.getByRole('checkbox', { name: 'Стрелки' }).isChecked(), false)
+  await page.getByText('Настройки озвучки', { exact: true }).click()
+  await loadVoices()
+  await voiceSelect.getByRole('option', { name: 'Google Russian' }).waitFor({ state: 'attached' })
+  assert.equal(await voiceSelect.inputValue(), 'google')
+  assert.equal(await speed.inputValue(), '1.05')
+  await page.getByRole('checkbox', { name: 'Стрелки' }).check()
   assert.deepEqual(errors, [])
-  console.log('PASS: demo, real Stockfish, timeline, voice controls, hypothetical board preview, session recovery, request cancellation, history filters, report export, FEN, promotions and mobile layout')
+  console.log('PASS: demo, real Stockfish, timeline, voice controls, board arrows, hypothetical board preview, session recovery, request cancellation, history filters, report export, FEN, promotions and mobile layout')
 } finally {
   await browser.close()
 }

@@ -114,3 +114,11 @@ Reuse FEN when copying a displayed position to practice so the board starts from
 position the player sees, including variations. Return practice play as PGN so it follows
 the same import and analysis flow as a file. Keep the current game visible when cancelling
 a request. Cancellation stops the browser from waiting for the response.
+
+## Spoken chess notation and board arrows
+
+Convert SAN and coordinates only at the speech boundary so the UI and API continue
+to use the original notation. Use the available browser voices and keep playback preferences
+local. Draw the best move from the analyzed UCI move and resolve the opponent's reply
+from SAN on the board after the played move. Variations reuse the move coordinates
+from their replay.

@@ -19,3 +19,5 @@
 .board-arrow-description:empty { margin: 0; }
 .arrow-toggle { display: inline-flex; align-items: center; gap: 5px; font-size: .75rem; color: #344b36; cursor: pointer; }
 .arrow-toggle input { accent-color: #354e32; }
+.board-arrow--reply { color: #ba252d; }
+.board-arrow--variation { color: #1d57bb; }
