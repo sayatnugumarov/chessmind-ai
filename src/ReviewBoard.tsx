@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Chess, type Square } from 'chess.js'
 import { ArrowDownUp, ChevronLeft, ChevronRight } from 'lucide-react'
-import { formatEvaluation, type Explanation, type Game, type GameMove } from './api'
+import { formatEvaluation, type Explanation, type Game, type GameMove, type ReviewedMove } from './api'
 import './review-board.css'
 
 const glyphs: Record<string, string> = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }
@@ -22,10 +22,38 @@ function replay(line: ReviewVariation): Preview[] {
   return steps
 }
 
+type BoardArrow = { kind: 'best' | 'reply' | 'variation'; uci: string; description: string }
+const arrowPreference = 'chessmind.board-arrows'
+
+function squareCenter(square: string, flipped: boolean) {
+  const x = square.charCodeAt(0) - 'a'.charCodeAt(0)
+  const y = 8 - Number(square[1])
+  return { x: (flipped ? 7 - x : x) + 0.5, y: (flipped ? 7 - y : y) + 0.5 }
+}
+
+function ArrowOverlay({ arrow, flipped }: { arrow: BoardArrow; flipped: boolean }) {
+  const head = useId()
+  const from = arrow.uci.slice(0, 2)
+  const to = arrow.uci.slice(2, 4)
+  const start = squareCenter(from, flipped)
+  const end = squareCenter(to, flipped)
+  return <svg className={`board-arrow board-arrow--${arrow.kind}`} viewBox="0 0 8 8" aria-hidden="true"
+    data-kind={arrow.kind} data-from={from} data-to={to}>
+    <defs>
+      <marker id={head} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="0.52" markerHeight="0.52" markerUnits="userSpaceOnUse" orient="auto">
+        <path d="M 0 0 L 10 5 L 0 10 L 2 5 Z" fill="currentColor"/>
+      </marker>
+    </defs>
+    <line x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke="currentColor" strokeWidth="0.14"
+      strokeLinecap="round" markerEnd={`url(#${head})`}/>
+  </svg>
+}
+
 interface Props {
   hypothetical: ReviewVariation | null
   game: Game | null
   move?: GameMove
+  reviewed?: ReviewedMove
   ply: number
   explanation: Explanation | null
   disabled: boolean
@@ -35,7 +63,10 @@ interface Props {
   onSelect: (ply: number) => void
 }
 
-export function ReviewBoard({ game, move, ply, explanation, hypothetical, disabled, flipped, onFlip, onSelect, onPractice }: Props) {
+export function ReviewBoard({ game, move, reviewed, ply, explanation, hypothetical, disabled, flipped, onFlip, onSelect, onPractice }: Props) {
+  const [showArrows, setShowArrows] = useState(() => {
+    try { return localStorage.getItem(arrowPreference) !== 'off' } catch { return true }
+  })
   const [before, setBefore] = useState(false)
   const [preview, setPreview] = useState<Preview | null>(null)
   const [context, setContext] = useState({ move, explanation, hypothetical })
@@ -62,6 +93,29 @@ export function ReviewBoard({ game, move, ply, explanation, hypothetical, disabl
   const moveLabel = move && `${move.move_number}${move.color === 'white' ? '.' : '…'} ${move.san}`
   const label = preview ? `${preview.line} · ${preview.san}` : (move ? `${before ? 'До' : 'После'} хода ${moveLabel}` : 'Начальная позиция')
 
+  function visibleArrow(): BoardArrow | null {
+    if (!showArrows) return null
+    if (preview) {
+      return { kind: 'variation', uci: preview.uci, description: `Синяя стрелка: ход в варианте ${preview.san}` }
+    }
+    if (before) {
+      const best = reviewed?.best_move_uci
+      return best
+        ? { kind: 'best', uci: best, description: `Зелёная стрелка: лучший ход ${reviewed.best_move_san ?? best}` }
+        : null
+    }
+
+    const replySan = facts?.reply_line?.moves_san[0]
+    if (!move || !replySan) return null
+    try {
+      const reply = new Chess(move.fen_after).move(replySan)
+      return { kind: 'reply', uci: reply.from + reply.to, description: `Красная стрелка: ответ ${reply.san}` }
+    } catch {
+      return null
+    }
+  }
+  const arrow = visibleArrow()
+
   function side(value: boolean) {
     setBefore(value)
     setPreview(null)
@@ -76,7 +130,7 @@ export function ReviewBoard({ game, move, ply, explanation, hypothetical, disabl
       {move && <button aria-pressed={before && !preview} onClick={() => side(true)}>До хода</button>}
       <button aria-pressed={!before && !preview} onClick={() => side(false)}>{move ? 'После хода' : 'Начальная позиция'}</button>
     </div>}
-    <div className="board" role="group" aria-label={label} tabIndex={game ? 0 : -1}
+    <div className="board review-board" role="group" aria-label={label} tabIndex={game ? 0 : -1}
       onKeyDown={e => {
         if (!game || disabled || e.altKey || e.metaKey || e.ctrlKey) return
         const target: Record<string, number> = { ArrowLeft: ply - 1, ArrowRight: ply + 1, Home: 0, End: game.moves.length }
@@ -93,10 +147,19 @@ export function ReviewBoard({ game, move, ply, explanation, hypothetical, disabl
           {piece && <span className={`piece ${piece.color === 'w' ? 'white' : 'black'}`}>{glyphs[piece.type]}</span>}
         </div>
       }))}
+      {arrow && <ArrowOverlay arrow={arrow} flipped={flipped}/>}
     </div>
+    <p className="board-arrow-description" role="status">{arrow?.description}</p>
     <div className="tools">
       <button disabled={disabled || !game || ply === 0} onClick={() => onSelect(ply - 1)}><ChevronLeft size={17}/>Назад</button>
       <button onClick={onFlip}><ArrowDownUp size={16}/>Перевернуть</button>
+      {game && <label className="arrow-toggle">
+        <input type="checkbox" checked={showArrows} onChange={event => {
+          const enabled = event.target.checked
+          setShowArrows(enabled)
+          try { localStorage.setItem(arrowPreference, enabled ? 'on' : 'off') } catch { /* arrows still work in this tab */ }
+        }}/>Стрелки
+      </label>}
       <button disabled={disabled || !game || ply === game.moves.length} onClick={() => onSelect(ply + 1)}>Вперёд<ChevronRight size={17}/></button>
     </div>
     {game && <button className="secondary start-position" onClick={() => onPractice(board.fen())}>Разыграть эту позицию</button>}
