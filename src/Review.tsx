@@ -1,3 +1,4 @@
+import { downloadReview } from './reviewReport'
 import { MoveHistory } from './MoveHistory'
 import { EvaluationTimeline } from './EvaluationTimeline'
 import { VoiceCoach } from './VoiceCoach'
@@ -110,6 +111,7 @@ export default function GameReview({ visible, pgn, onPgnChange, onPractice }: {
     </div><aside className="right-panel"><section className="analysis-card"><div className="card-top"><span><Sparkles size={21}/></span><small>РАЗБОР ПАРТИИ</small></div><h2>Найдите важный момент.</h2><p className="description">Stockfish оценит ходы, а тренер объяснит выбранный ход.</p>{!demo && <button className="analyze review-analyze" disabled={!game?.moves.length || !!busy || expired} onClick={analyze}>{busy==='analyze' && <LoaderCircle className="spin" size={18}/>} {busy==='analyze'?'Анализируем партию…':'Анализировать партию'}</button>}
       {busy==='analyze'&&<p className="hint" role="status">Обычно 5–10 секунд; длинная партия потребует больше времени.</p>}
       {review&&<div className="critical"><strong>Критические моменты</strong><div>{review.critical_moments.length?review.critical_moments.map(p=>{const m=game?.moves.find(m=>m.ply===p);return <button key={p} disabled={busy==='upload'} className="secondary" onClick={()=>select(p)}>{m?`${m.move_number}${m.color==='white'?'.':'…'} ${m.san}`:`Полуход ${p}`}</button>}):<p>Ошибок и грубых ошибок не найдено.</p>}</div></div>}
+      {game && review && <button type="button" className="secondary start-position" onClick={() => downloadReview(game, review, explanation)}>Скачать разбор</button>}
       {move&&<div className="move-facts"><span className={`classification ${move.classification}`}>{classifications[move.classification]}</span><h3>{move.san} <span>→ {formatEvaluation(move.eval_after)}</span></h3><p>Оценка со стороны белых · потеря: {(move.cp_loss/100).toFixed(2)} пешки</p><p>Лучший ход: <strong>{move.best_move_san ?? '—'}</strong></p></div>}
       {!demo && <button className="secondary explain-button" disabled={!game || ply===0 || !!busy || expired} onClick={explain}>{busy==='explain'?<><LoaderCircle className="spin" size={16}/>Готовим объяснение…</>:'Объяснить выбранный ход'}</button>}
       {ply===0&&<p className="hint">Выберите ход, чтобы получить объяснение.</p>}
