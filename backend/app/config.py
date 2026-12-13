@@ -28,6 +28,9 @@ class Settings:
     )
     llm_api_key: str = field(default_factory=lambda: os.getenv("LLM_API_KEY", ""))
     llm_model: str = field(default_factory=lambda: os.getenv("LLM_MODEL", "openai/gpt-oss-120b"))
+    # Folder with the built frontend (npm run build -> dist/). When set and it contains
+    # index.html, FastAPI serves the website too, so one server/URL runs everything.
+    frontend_dist: str = field(default_factory=lambda: os.getenv("FRONTEND_DIST", ""))
     coach_language: str = field(default_factory=lambda: os.getenv("COACH_LANGUAGE", "ru"))
     cors_origins: list[str] = field(
         default_factory=lambda: [

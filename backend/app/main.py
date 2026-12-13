@@ -5,9 +5,11 @@ import os
 import uuid
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from . import schemas
 from .analysis import EngineLike, analyse_game, critical_moments
@@ -34,6 +36,7 @@ def create_app(
     engine: EngineLike | None = None,
     llm: "LLM | None | object" = _DEFAULT,
     language: str | None = None,
+    static_dir: str | None = None,
 ) -> FastAPI:
     """Pass `engine`/`llm` in tests; otherwise real Stockfish and the configured LLM are used."""
 
@@ -112,6 +115,13 @@ def create_app(
         if llm_used:  # only cache real answers, so a later retry can succeed
             record.explanations[body.ply] = result
         return result
+
+    # Serve the built frontend last, so every /api route above wins over it.
+    site = static_dir if static_dir is not None else settings.frontend_dist
+    if site and (Path(site) / "index.html").is_file():
+        app.mount("/", StaticFiles(directory=site, html=True), name="site")
+    elif site:
+        log.warning("FRONTEND_DIST=%s has no index.html; serving the API only.", site)
 
     return app
 
