@@ -116,6 +116,15 @@ a reply, click its moves under the board. A hypothetical answer has a **Пока
 button. Return to the recorded position with **После хода**. If the backend restarts during
 review, **Восстановить партию** resubmits the original PGN and keeps the selected move.
 
+The history can show only White's moves, Black's moves, or the critical moments found by Stockfish.
+**Скачать разбор** saves a text report of those moments and the open coach explanation.
+Use **Перестать ждать** to leave a pending request and keep the current board.
+
+On the practice board, **Загрузить позицию по FEN** sets the starting position for
+play and undo. The promotion menu offers all four legal pieces. Use **Разыграть эту
+позицию** to try the board you are viewing in a review, or **Перенести партию в
+разбор PGN** to copy practice moves to the review form.
+
 Run the frontend build and command checks from the repository root:
 
 ```powershell

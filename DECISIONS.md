@@ -107,3 +107,10 @@ transcript editable before submission. The command handler can answer board fact
 chess.js. For a hypothetical move, it sends a one-move PGN with the original position as
 its starting FEN and requests an explanation from the existing API. This keeps chess
 legality testable and avoids requiring a new backend endpoint for that workflow.
+
+## Practice and review handoff
+
+Reuse FEN when copying a displayed position to practice so the board starts from the
+position the player sees, including variations. Return practice play as PGN so it follows
+the same import and analysis flow as a file. Keep the current game visible when cancelling
+a request. Cancellation stops the browser from waiting for the response.

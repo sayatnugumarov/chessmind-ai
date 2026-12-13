@@ -63,3 +63,6 @@ Scope boundaries: no database, authentication, deployment, queues or streaming.
 - [x] Voice dictation and typed commands for supported review questions
 - [x] Alternative legal move analysis through the existing upload and explain endpoints
 - [x] Board-based checks for a player's concrete position assumptions
+- [x] FEN setup, full practice promotion, and handoff between practice and review
+- [x] Review history filters, downloadable reports, and cancellation of pending requests
+- [x] Browser smoke coverage for those workflows against the real engine
