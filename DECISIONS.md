@@ -115,10 +115,27 @@ position the player sees, including variations. Return practice play as PGN so i
 the same import and analysis flow as a file. Keep the current game visible when cancelling
 a request. Cancellation stops the browser from waiting for the response.
 
-## Spoken chess notation and board arrows
+## D13 — Browser voices and spoken chess notation (2026-12-13)
 
-Convert SAN and coordinates only at the speech boundary so the UI and API continue
-to use the original notation. Use the available browser voices and keep playback preferences
-local. Draw the best move from the analyzed UCI move and resolve the opponent's reply
-from SAN on the board after the played move. Variations reuse the move coordinates
-from their replay.
+Use the browser's speech synthesis with per-language voice preferences and a shared speed.
+Read the voice list immediately and again on `voiceschanged` because it can arrive after
+the component mounts. Convert chess notation at the speech boundary so the interface and
+API retain SAN. Queue each sentence separately and cancel the whole queue when the active
+move changes or the listener presses Stop.
+
+The existing browser assertion expected a single utterance. Codex updated it to check
+both sentences of the sample explanation and cancellation on a move change. The test
+uses simulated voices and cannot judge how the installed voices sound.
+
+## D14 — Contextual arrows in board coordinates (2026-12-13)
+
+Draw the arrow in SVG grid units so it scales with the board. Use the analyzed UCI move
+before the played move, parse the opponent's SAN reply with chess.js after the played move,
+and reuse the coordinates from replay when previewing a variation. Flip both axes so the
+overlay matches the board's rotated square order. Keep a text description for screen readers.
+
+The first arrow commit covered the best move only. The next step added regression checks for
+the red `d8 → h4` reply, the blue variation arrow, flip coordinates, mobile sizing, and
+the saved toggle. During publication, Codex initially used `frontend/voice-arrows` on the
+shared remote. Git rejected the name because `frontend` already exists there, so the remote
+branch became `frontend-voice-arrows`.

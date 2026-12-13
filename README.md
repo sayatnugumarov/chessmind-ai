@@ -104,17 +104,6 @@ and use **До хода** and **После хода** to compare positions. With
 the board, use the arrow keys to move through the game. After requesting an explanation,
 click a move in an engine line to see the resulting position.
 
-Click **Озвучить объяснение** to hear the coach sentence by sentence. Move notation such as
-`Qh4#` is spoken as words. **Настройки озвучки** remembers the voice and speed in this browser.
-Auto chooses an installed voice for the language, with Natural or Online voices first and
-Google voices next. **Остановить** and changing moves clear the speech queue.
-
-The **Стрелки** switch remembers whether to show arrows. In **До хода**, green shows Stockfish's
-best move after analysis. In **После хода**, red shows the opponent's reply after requesting an
-explanation. Blue shows the move just played in a variation. For example, load
-`1. f3 e5 2. g4 Qh4#`, analyze the game, select `2. g4`, and request an explanation to see
-the red `d8 → h4` arrow. The text beneath the board identifies the displayed arrow.
-
 In **Спросить о ходе**, type a supported command or dictate it in a browser that provides
 speech recognition and grants microphone access. Review the transcription before submitting.
 Examples include **ход 2 чёрных**, **следующая ошибка**, and **что если Nc3?**. The last
@@ -135,6 +124,24 @@ On the practice board, **Загрузить позицию по FEN** sets the s
 play and undo. The promotion menu offers all four legal pieces. Use **Разыграть эту
 позицию** to try the board you are viewing in a review, or **Перенести партию в
 разбор PGN** to copy practice moves to the review form.
+
+### Voice and board arrows
+
+Click **Озвучить объяснение** to hear the coach sentence by sentence. The coach says
+`Qh4#` as «ферзь аш четыре, мат» in Russian. Open **Настройки озвучки** to choose a
+voice and set the speed between **0.80× and 1.20×**. The default speed is **0.95×**.
+**Авто** picks an available voice for the language, preferring Natural or Online, then
+Google, then another matching voice. Voice choices are saved per language in the browser.
+Click **Остановить** or change moves to stop the full queue.
+
+**Стрелки** is on by default and remembers your choice in the browser. After analysis,
+choose **До хода** to see Stockfish's best move in green. Choose **После хода** and request
+an explanation to see the opponent's reply in red. Click a move in a variation to show
+a blue arrow for that step. **Перевернуть** rotates the board and the arrows together.
+The text below the board identifies the displayed arrow.
+
+To try it, load `1. f3 e5 2. g4 Qh4#`, analyze it, select `2. g4`, and request an
+explanation. The red arrow points from `d8` to `h4`.
 
 Run the frontend build and command checks from the repository root:
 
@@ -161,7 +168,7 @@ speech APIs to verify the controls and state transitions.
 | Document | Contents |
 | --- | --- |
 | [PLAN.md](PLAN.md) | Status at v1.0 and what is not done |
-| [DECISIONS.md](DECISIONS.md) | Technical choices and trade-offs (D1–D12) |
+| [DECISIONS.md](DECISIONS.md) | Technical choices and trade-offs (D1–D14) |
 | [backend/API.md](backend/API.md) | API contract maintained with the backend |
 | [CLAUDE.md](CLAUDE.md) | Instructions for coding agents (also used as AGENTS.md) |
 | [agent-logs/](agent-logs/) | Key agent sessions |
