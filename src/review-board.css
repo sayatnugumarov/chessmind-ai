@@ -21,3 +21,21 @@
 .arrow-toggle input { accent-color: #354e32; }
 .board-arrow--reply { color: #ba252d; }
 .board-arrow--variation { color: #1d57bb; }
+
+.review-board-frame {
+  display: grid;
+  grid-template-columns: clamp(10px, 1.4vw, 16px) minmax(0, 1fr);
+  gap: clamp(5px, .7vw, 10px);
+}
+.position-evaluation {
+  display: flex;
+  flex-direction: column-reverse;
+  overflow: hidden;
+  border: 1px solid #a0ac97;
+  border-radius: 5px;
+  background: #27332b;
+}
+.position-evaluation[data-flipped=true] { flex-direction: column; }
+.position-evaluation--empty { background: #e7ece2; }
+.position-evaluation-white { flex: none; background: #fdfcf2; }
+.position-evaluation-caption { margin: 7px 0; color: #344b36; font-size: .8rem; }
