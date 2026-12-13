@@ -1,0 +1,5 @@
+.move-filters { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 12px; }
+.move-filters button { padding: 6px 9px; }
+.move-filters button[aria-pressed=true], .start-position[aria-pressed=true] {
+  background: #354e32; color: white; border-color: #354e32;
+}

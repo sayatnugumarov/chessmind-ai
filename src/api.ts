@@ -10,10 +10,10 @@ export class ApiError extends Error {
   status: number
   constructor(status: number, message: string) { super(message); this.status = status }
 }
-async function request<T>(path: string, body?: unknown): Promise<T> {
+async function request<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   let response: Response
-  try { response = await fetch(`/api${path}`, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) }
-  catch { throw new ApiError(0, 'Нет соединения с сервером. Проверьте, запущен ли бэкенд на localhost:8000.') }
+  try { response = await fetch(`/api${path}`, body === undefined ? { signal } : { signal, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) }
+  catch (error) { if (signal?.aborted) throw error; throw new ApiError(0, 'Нет соединения с сервером. Проверьте, запущен ли бэкенд на localhost:8000.') }
   const data = await response.json().catch(() => null)
   if (!response.ok) {
     const detail = typeof data?.detail === 'string' ? data.detail : 'Сервер не смог обработать запрос.'
@@ -23,10 +23,10 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
   return data as T
 }
 export const api = {
-  health: () => request<{ status: string; engine: boolean; llm_configured: boolean }>('/health'),
-  upload: (pgn: string) => request<Game>('/games', { pgn }),
-  analyze: (id: string) => request<Review>(`/games/${encodeURIComponent(id)}/analyze`, { time_limit: 0.1 }),
-  explain: (id: string, ply: number) => request<Explanation>('/explain', { game_id: id, ply }),
+  health: () => request<{ status: string; engine: boolean; llm_configured: boolean }>('/health', undefined, AbortSignal.timeout(4000)),
+  upload: (pgn: string, signal?: AbortSignal) => request<Game>('/games', { pgn }, signal),
+  analyze: (id: string, signal?: AbortSignal) => request<Review>(`/games/${encodeURIComponent(id)}/analyze`, { time_limit: 0.1 }, signal),
+  explain: (id: string, ply: number, signal?: AbortSignal) => request<Explanation>('/explain', { game_id: id, ply }, signal),
 }
 export const classifications: Record<Classification, string> = { best: 'Лучший', good: 'Хороший', inaccuracy: 'Неточность', mistake: 'Ошибка', blunder: 'Грубая ошибка' }
 export function formatEvaluation(value: Evaluation): string {

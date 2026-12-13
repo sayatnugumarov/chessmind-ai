@@ -1,0 +1,161 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { chromium } from 'playwright-core'
+
+const url = process.env.FRONTEND_URL ?? 'http://localhost:5173/'
+const executablePath = process.env.CHROME_PATH
+if (!executablePath) throw new Error('Set CHROME_PATH to your Chrome or Edge executable.')
+
+const browser = await chromium.launch({ executablePath, headless: true })
+try {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } })
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.addInitScript(() => {
+    window.testSpeechCalls = []
+    Object.defineProperty(window, 'speechSynthesis', {
+      value: {
+        speak: () => window.testSpeechCalls.push('speak'),
+        cancel: () => window.testSpeechCalls.push('cancel')
+      }
+    })
+    Object.defineProperty(window, 'SpeechRecognition', {
+      value: class {
+        start() {
+          setTimeout(() => {
+            this.onresult?.({ results: [[{ transcript: 'ход 2 чёрных' }]] })
+            this.onend?.()
+          }, 0)
+        }
+        abort() { this.onend?.() }
+      }
+    })
+  })
+  await page.goto(url)
+  const button = name => page.getByRole('button', { name, exact: true })
+  const review = page.locator('.review-layout')
+  const board = review.locator('.board')
+  const boardSquare = name => board.getByRole('img', { name, exact: true })
+  const moves = review.locator('.review-move')
+  const question = page.getByLabel('Команда или вопрос')
+
+  await button('Открыть демо без сервера').click()
+  assert.equal(await board.locator('.square').count(), 64)
+  assert.equal(await moves.count(), 4)
+  await button('Озвучить объяснение').click()
+  await moves.last().click()
+  assert.deepEqual(await page.evaluate(() => window.testSpeechCalls), ['speak', 'cancel'])
+  await boardSquare('h4, чёрные, ферзь').waitFor()
+
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'sample.pgn',
+    mimeType: 'application/x-chess-pgn',
+    buffer: Buffer.from('1. f3 e5 2. g4 Qh4# 0-1')
+  })
+  await page.getByText('Выбран файл: sample.pgn').waitFor()
+  const upload = page.waitForResponse(response => response.url().endsWith('/api/games') && response.status() === 201)
+  await button('Загрузить PGN').click()
+  await upload
+  await button('Анализировать партию').click()
+  const timeline = page.getByRole('region', { name: 'Оценка партии' })
+  await timeline.waitFor()
+  assert.equal(await timeline.getByRole('button').count(), 5)
+  const history = review.getByRole('region', { name: 'История партии' })
+  await history.getByRole('button', { name: 'Критические', exact: true }).click()
+  assert.ok(await history.locator('.review-move').count() < 4)
+  await history.getByRole('button', { name: /g4/ }).waitFor()
+  await history.getByRole('button', { name: 'Все ходы', exact: true }).click()
+  assert.equal(await history.locator('.review-move').count(), 4)
+  await timeline.getByRole('button', { name: /^2\. g4,/ }).click()
+  await boardSquare('g4, белые, пешка').waitFor()
+  await button('До хода').click()
+  await boardSquare('g2, белые, пешка').waitFor()
+  await board.press('ArrowRight')
+  await boardSquare('h4, чёрные, ферзь').waitFor()
+  await board.press('ArrowLeft')
+  await boardSquare('g4, белые, пешка').waitFor()
+  await page.getByText('Проверить свою оценку позиции', { exact: true }).click()
+  await page.getByLabel('Моё утверждение').selectOption('empty')
+  await button('Проверить').click()
+  await page.getByText('Да. Поле g4 свободно.').waitFor()
+  await button('Объяснить выбранный ход').click()
+  await review.locator('.coach-text').waitFor()
+  await page.locator('.line-preview').getByText('Ответ на сыгранный ход').waitFor()
+  const report = page.waitForEvent('download')
+  await button('Скачать разбор').click()
+  const downloaded = await report
+  assert.equal(downloaded.suggestedFilename(), 'chessmind-review.txt')
+  const reportText = await readFile(await downloaded.path(), 'utf8')
+  assert.match(reportText, /2\. g4/)
+  assert.match(reportText, /Stockfish/)
+
+  assert.equal(await review.locator('.voice-coach').count(), 1)
+  await question.fill('Что если Nc3?')
+  await button('Выполнить').click()
+  await page.locator('.voice-coach .result').getByText(/Вариант Nc3.+Оценка для белых/s).waitFor()
+  await button('Показать вариант на доске').click()
+  await boardSquare('c3, белые, конь').waitFor()
+  assert.equal(await moves.count(), 4)
+  await button('После хода').click()
+  await boardSquare('g4, белые, пешка').waitFor()
+  await button('Диктовать').click()
+  await page.waitForFunction(() => document.querySelector('#coach-question').value === 'ход 2 чёрных')
+  await button('Выполнить').click()
+  await boardSquare('h4, чёрные, ферзь').waitFor()
+
+  await page.route('**/api/explain', route => route.fulfill({
+    status: 404, json: { detail: 'Unknown game' }
+  }), { times: 1 })
+  await button('Объяснить выбранный ход').click()
+  await button('Восстановить партию').click()
+  await button('Анализировать партию').waitFor()
+  await boardSquare('h4, чёрные, ферзь').waitFor()
+  assert.equal(await moves.count(), 4)
+  await button('Объяснить выбранный ход').click()
+  await review.locator('.coach-text').waitFor()
+
+  const explainPath = '**/api/explain'
+  let release
+  const hold = new Promise(resolve => { release = resolve })
+  await page.route(explainPath, async route => {
+    await hold
+    await route.abort().catch(() => {})
+  }, { times: 1 })
+  const requesting = page.waitForRequest(request => request.url().endsWith('/api/explain'))
+  await button('Объяснить выбранный ход').click()
+  await requesting
+  await button('Перестать ждать').click()
+  release()
+  await boardSquare('h4, чёрные, ферзь').waitFor()
+  assert.equal(await moves.count(), 4)
+
+  const reviewFen = await board.getByRole('img', { name: 'h4, чёрные, ферзь' }).count()
+  assert.equal(reviewFen, 1)
+  await button('Разыграть эту позицию').click()
+  assert.match(await page.locator('.workspace:visible .player').first().innerText(), /Мат/)
+  await button('Новая партия').click()
+  const practice = page.locator('.workspace:visible')
+  await practice.getByRole('button', { name: /^e2 / }).click()
+  await practice.getByRole('button', { name: 'e4', exact: true }).click()
+  assert.match(await practice.locator('.move-list').innerText(), /e4/)
+  await button('Перенести партию в разбор PGN').click()
+  assert.match(await page.getByLabel('Текст партии (PGN)').inputValue(), /1\. e4/)
+  await button('Свободная доска').click()
+  await page.getByText('Загрузить позицию по FEN', { exact: true }).click()
+  const customFen = '7k/P7/8/8/8/8/8/7K w - - 0 1'
+  await page.getByLabel('Запись позиции').fill(customFen)
+  await button('Загрузить позицию').click()
+  await practice.getByRole('button', { name: /^a7 / }).click()
+  await practice.getByRole('button', { name: 'a8', exact: true }).click()
+  await button('Конь').click()
+  assert.match(await practice.locator('.move-list').innerText(), /a8=N/)
+  await button('Отменить').click()
+  assert.equal(await page.getByLabel('Текущая позиция FEN').inputValue(), customFen)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await button('Разбор PGN').click()
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Horizontal overflow on mobile')
+  assert.deepEqual(errors, [])
+  console.log('PASS: demo, real Stockfish, timeline, voice controls, hypothetical board preview, session recovery, request cancellation, history filters, report export, FEN, promotions and mobile layout')
+} finally {
+  await browser.close()
+}

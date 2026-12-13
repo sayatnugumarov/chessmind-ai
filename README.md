@@ -96,6 +96,54 @@ node --experimental-strip-types scripts/check-integration.mjs
 
 Эта проверка загружает короткую партию, запускает настоящий Stockfish, получает объяснения и проверяет ошибку неправильного PGN. Если ключ ИИ не настроен, используется шаблонное объяснение.
 
+## Review controls on the frontend branch
+
+Choose a PGN file or paste the game notation, then click **Загрузить PGN**. To try the
+interface before starting the server, click **Открыть демо без сервера**. Select a move
+and use **До хода** and **После хода** to compare positions. With keyboard focus on
+the board, use the arrow keys to move through the game. After requesting an explanation,
+click a move in an engine line to see the resulting position.
+
+In **Спросить о ходе**, type a supported command or dictate it in a browser that provides
+speech recognition and grants microphone access. Review the transcription before submitting.
+Examples include **ход 2 чёрных**, **следующая ошибка**, and **что если Nc3?**. The last
+example checks a legal alternative from before the selected move using the existing
+Stockfish-backed review API. **Проверить свою оценку позиции** checks a square for
+attacks, defenses, or occupancy using the position before the move.
+
+After analysis, click a bar in **Оценка партии** to jump to that move. When the coach returns
+a reply, click its moves under the board. A hypothetical answer has a **Показать вариант на доске**
+button. Return to the recorded position with **После хода**. If the backend restarts during
+review, **Восстановить партию** resubmits the original PGN and keeps the selected move.
+
+The history can show only White's moves, Black's moves, or the critical moments found by Stockfish.
+**Скачать разбор** saves a text report of those moments and the open coach explanation.
+Use **Перестать ждать** to leave a pending request and keep the current board.
+
+On the practice board, **Загрузить позицию по FEN** sets the starting position for
+play and undo. The promotion menu offers all four legal pieces. Use **Разыграть эту
+позицию** to try the board you are viewing in a review, or **Перенести партию в
+разбор PGN** to copy practice moves to the review form.
+
+Run the frontend build and command checks from the repository root:
+
+```powershell
+npm.cmd ci
+npm.cmd run build
+node --experimental-strip-types scripts/test-coach-commands.mjs
+```
+
+With the frontend and the Stockfish-backed API running, set the browser executable and run
+the browser regression check. Set `FRONTEND_URL` if Vite is listening on a different port.
+
+```powershell
+$env:CHROME_PATH = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+node scripts/check-browser.mjs
+```
+
+The browser check uses the real engine. It simulates a stale game ID and stubs the browser's
+speech APIs to verify the controls and state transitions.
+
 ## Documentation
 
 | Document | Contents |
