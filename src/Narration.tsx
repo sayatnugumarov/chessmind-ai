@@ -1,9 +1,42 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Square, Volume2 } from 'lucide-react'
+import './narration.css'
 
+type Language = 'ru' | 'en'
+type Settings = { rate: number; voices: Partial<Record<Language, string>> }
 type Playback = {
   utterance: SpeechSynthesisUtterance
   finish: (failed?: boolean) => void
+}
+
+const settingsKey = 'chessmind.narration'
+let settings: Settings = { rate: 0.95, voices: {} }
+try {
+  const saved = JSON.parse(localStorage.getItem(settingsKey) ?? '{}')
+  if (typeof saved.rate === 'number' && saved.rate >= 0.8 && saved.rate <= 1.2) settings.rate = saved.rate
+  for (const language of ['ru', 'en'] as const) {
+    if (typeof saved.voices?.[language] === 'string') settings.voices[language] = saved.voices[language]
+  }
+} catch {
+  // Storage can be unavailable in private or restricted browser contexts.
+}
+
+const subscribers = new Set<() => void>()
+function subscribe(callback: () => void) {
+  subscribers.add(callback)
+  return () => { subscribers.delete(callback) }
+}
+function getSettings() { return settings }
+function saveSettings(next: Settings) {
+  settings = next
+  try { localStorage.setItem(settingsKey, JSON.stringify(next)) } catch { /* settings still work in this tab */ }
+  subscribers.forEach(callback => callback())
+}
+
+function preferredVoice(voices: SpeechSynthesisVoice[]) {
+  return voices.find(voice => /natural|online/i.test(voice.name))
+    ?? voices.find(voice => /google/i.test(voice.name))
+    ?? voices[0]
 }
 
 let current: Playback | null = null
@@ -19,7 +52,21 @@ function stopCurrent() {
 export function Narration({ text }: { text: string }) {
   const [playing, setPlaying] = useState(false)
   const [error, setError] = useState('')
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
+  const options = useSyncExternalStore(subscribe, getSettings)
   const own = useRef<SpeechSynthesisUtterance | null>(null)
+  const language: Language = /[а-яё]/i.test(text) ? 'ru' : 'en'
+  const available = voices.filter(voice => voice.lang.toLowerCase().startsWith(language))
+  const selected = available.find(voice => voice.voiceURI === options.voices[language])
+
+  useEffect(() => {
+    const synth = window.speechSynthesis
+    if (!synth) return
+    const refresh = () => setVoices(synth.getVoices())
+    synth.addEventListener('voiceschanged', refresh)
+    refresh()
+    return () => synth.removeEventListener('voiceschanged', refresh)
+  }, [])
 
   useEffect(() => {
     setError('')
@@ -28,7 +75,7 @@ export function Narration({ text }: { text: string }) {
     }
   }, [text])
 
-  if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
+  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
     return <p className="hint">Озвучивание недоступно в этом браузере.</p>
   }
 
@@ -39,7 +86,10 @@ export function Narration({ text }: { text: string }) {
 
     setError('')
     const utterance = new SpeechSynthesisUtterance(text)
-    utterance.lang = /[а-яё]/i.test(text) ? 'ru-RU' : 'en-US'
+    const voice = selected ?? preferredVoice(available)
+    if (voice) utterance.voice = voice
+    utterance.lang = voice?.lang ?? (language === 'ru' ? 'ru-RU' : 'en-US')
+    utterance.rate = options.rate
     function finish(failed = false) {
       if (current?.utterance !== utterance) return
       current = null
@@ -64,6 +114,19 @@ export function Narration({ text }: { text: string }) {
       {playing ? <Square size={16}/> : <Volume2 size={16}/>}
       {playing ? 'Остановить' : 'Озвучить объяснение'}
     </button>
+    <details className="narration-settings">
+      <summary>Настройки озвучки</summary>
+      <label>Голос <select value={selected?.voiceURI ?? ''} onChange={event => saveSettings({
+        ...options, voices: { ...options.voices, [language]: event.target.value }
+      })}>
+        <option value="">Авто</option>
+        {available.map(voice => <option key={voice.voiceURI} value={voice.voiceURI}>{voice.name}</option>)}
+      </select></label>
+      <label>Скорость <input type="range" min={0.8} max={1.2} step={0.05} value={options.rate}
+        onChange={event => saveSettings({ ...options, rate: event.target.valueAsNumber })}/>
+        <span aria-hidden="true">{options.rate.toFixed(2)}×</span>
+      </label>
+    </details>
     {error && <p role="status">{error}</p>}
   </>
 }

@@ -13,11 +13,19 @@ try {
   page.on('pageerror', error => errors.push(error.message))
   await page.addInitScript(() => {
     window.testSpeechCalls = []
-    Object.defineProperty(window, 'speechSynthesis', {
-      value: {
-        speak: () => window.testSpeechCalls.push('speak'),
-        cancel: () => window.testSpeechCalls.push('cancel')
-      }
+    window.testSpeechOptions = []
+    const synth = Object.assign(new EventTarget(), {
+      voices: [],
+      getVoices() { return this.voices },
+      speak(utterance) {
+        window.testSpeechCalls.push('speak')
+        window.testSpeechOptions.push({ voice: utterance.voice?.voiceURI, rate: utterance.rate, text: utterance.text })
+      },
+      cancel: () => window.testSpeechCalls.push('cancel')
+    })
+    Object.defineProperty(window, 'speechSynthesis', { value: synth })
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', {
+      value: class { constructor(text) { this.text = text } }
     })
     Object.defineProperty(window, 'SpeechRecognition', {
       value: class {
@@ -42,7 +50,25 @@ try {
   await button('Открыть демо без сервера').click()
   assert.equal(await board.locator('.square').count(), 64)
   assert.equal(await moves.count(), 4)
+  await page.getByText('Настройки озвучки', { exact: true }).click()
+  const voiceSelect = page.getByLabel('Голос')
+  assert.equal(await voiceSelect.locator('option').count(), 1)
+  await page.evaluate(() => {
+    speechSynthesis.voices = [
+      { name: 'Default Russian', lang: 'ru-RU', voiceURI: 'default' },
+      { name: 'Google Russian', lang: 'ru-RU', voiceURI: 'google' },
+      { name: 'Russian Natural', lang: 'ru-RU', voiceURI: 'natural' },
+      { name: 'English Online', lang: 'en-US', voiceURI: 'english' }
+    ]
+    speechSynthesis.dispatchEvent(new Event('voiceschanged'))
+  })
+  await voiceSelect.getByRole('option', { name: 'Russian Natural' }).waitFor({ state: 'attached' })
+  assert.equal(await voiceSelect.locator('option').count(), 4)
   await button('Озвучить объяснение').click()
+  assert.deepEqual(await page.evaluate(() => {
+    const { voice, rate } = window.testSpeechOptions[0]
+    return { voice, rate }
+  }), { voice: 'natural', rate: 0.95 })
   await moves.last().click()
   assert.deepEqual(await page.evaluate(() => window.testSpeechCalls), ['speak', 'cancel'])
   await boardSquare('h4, чёрные, ферзь').waitFor()
