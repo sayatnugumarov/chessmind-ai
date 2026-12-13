@@ -115,7 +115,32 @@ position the player sees, including variations. Return practice play as PGN so i
 the same import and analysis flow as a file. Keep the current game visible when cancelling
 a request. Cancellation stops the browser from waiting for the response.
 
-## D13 — Evaluate explanations: grounded coach vs. the same LLM without facts (2026-12-10)
+## D13 — Browser voices and spoken chess notation (2026-12-13)
+
+Use the browser's speech synthesis with per-language voice preferences and a shared speed.
+Read the voice list immediately and again on `voiceschanged` because it can arrive after
+the component mounts. Convert chess notation at the speech boundary so the interface and
+API retain SAN. Queue each sentence separately and cancel the whole queue when the active
+move changes or the listener presses Stop.
+
+The existing browser assertion expected a single utterance. Codex updated it to check
+both sentences of the sample explanation and cancellation on a move change. The test
+uses simulated voices and cannot judge how the installed voices sound.
+
+## D14 — Contextual arrows in board coordinates (2026-12-13)
+
+Draw the arrow in SVG grid units so it scales with the board. Use the analyzed UCI move
+before the played move, parse the opponent's SAN reply with chess.js after the played move,
+and reuse the coordinates from replay when previewing a variation. Flip both axes so the
+overlay matches the board's rotated square order. Keep a text description for screen readers.
+
+The first arrow commit covered the best move only. The next step added regression checks for
+the red `d8 → h4` reply, the blue variation arrow, flip coordinates, mobile sizing, and
+the saved toggle. During publication, Codex initially used `frontend/voice-arrows` on the
+shared remote. Git rejected the name because `frontend` already exists there, so the remote
+branch became `frontend-voice-arrows`.
+
+## D15 — Evaluate explanations: grounded coach vs. the same LLM without facts (2026-12-10)
 The AI feature is evaluated on `/explain`, which already works end to end, instead of waiting for `/api/ask`.
 Baseline = the same model, persona, language and length rules, given only the FEN and the move
 (`explain_move_baseline`). Ground truth = Stockfish labels at 0.3 s/position, computed at run time.
@@ -126,7 +151,7 @@ same model without grounding isolates exactly that. **Result:** 93% vs 14% fully
 (eval/README.md). **Trade-off:** a small, opening-heavy set; rule-based checks have known errors,
 listed in eval/README.md.
 
-## D14 — Evaluation grading bugs found by reading answers by hand (2026-12-10)
+## D16 — Evaluation grading bugs found by reading answers by hand (2026-12-10)
 The first run's numbers were not trusted until flagged answers were read:
 - The verdict check missed the baseline's garbled "блут" (blunder): unfair to the baseline → stems added.
 - A forced mate in 2 (Legal trap) did not count as a mate case, so the coach's correct "this allows mate"
@@ -136,7 +161,7 @@ The first run's numbers were not trusted until flagged answers were read:
 The agent wrote all three bugs; the first two were found by reading flagged answers, the third because
 a number changed in an implausible way after a fix. The final numbers come from a fresh run after the fixes.
 
-## D15 — Online version: one Docker container on Hugging Face Spaces (2026-12-13)
+## D17 — Online version: one Docker container on Hugging Face Spaces (2026-12-13)
 FastAPI also serves the built frontend (`FRONTEND_DIST`), so one container and one URL run everything;
 Stockfish comes from Debian's package. Hosting: Hugging Face Spaces (Docker, free, 2 vCPU) because
 Stockfish needs CPU; Render's free tier has 0.1 CPU. The Space builds `main` from GitHub, so the

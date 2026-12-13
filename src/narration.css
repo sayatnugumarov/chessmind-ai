@@ -1,0 +1,5 @@
+.narration-settings { margin: 9px 0; color: #45553d; font-size: .8rem; }
+.narration-settings summary { cursor: pointer; }
+.narration-settings label { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 7px; }
+.narration-settings select { min-width: 0; max-width: 100%; font: inherit; }
+.narration-settings input { width: min(100%, 9rem); }
