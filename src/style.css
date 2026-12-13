@@ -27,3 +27,7 @@
 .practice-position form { display: grid; gap: 8px; margin-top: 8px; justify-items: start; }
 .practice-position input { width: 100%; padding: 8px; border: 1px solid #89997e; border-radius: 5px; }
 .practice-position p { margin: 0; color: #984832; }
+
+.promotion-options { margin: 10px 0; display: flex; flex-wrap: wrap; gap: 6px; border: 1px solid #c5d2bb; border-radius: 6px; }
+.promotion-options legend { font-size: .82rem; color: #344b36; }
+.practice-position + .promotion-options { margin-top: 12px; }

@@ -1,16 +1,19 @@
 import React, { useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Chess, type Square } from 'chess.js'
+import { Chess, type Move, type Square } from 'chess.js'
 import { ArrowDownUp, ArrowLeft, ArrowUpRight, BrainCircuit, Check, Copy, Flag, Lightbulb, LoaderCircle, RotateCcw, Sparkles } from 'lucide-react'
 import { analyzePosition, type Analysis } from './analysis'
 import './style.css'
 import GameReview from './Review'
 
 const glyphs: Record<string,string> = {k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'}
+const promotionNames: Record<string, string> = { q: 'Ферзь', r: 'Ладья', b: 'Слон', n: 'Конь' }
+
 function App(){
   const [mode,setMode]=useState<'review'|'practice'>('review')
   const [game,setGame]=useState(new Chess())
   const [selected,setSelected]=useState<Square|null>(null)
+  const [promotion, setPromotion] = useState<Move[]>([])
   const [flipped,setFlipped]=useState(false)
   const [analysis,setAnalysis]=useState<Analysis|null>(null)
   const [loading,setLoading]=useState(false)
@@ -20,15 +23,30 @@ function App(){
   const [fenError, setFenError] = useState('')
   const request=useRef(0)
   const history=game.history(), last=game.history({verbose:true}).at(-1)
-  const targets=selected?game.moves({square:selected,verbose:true}).map(m=>m.to):[]
+  const candidates = selected ? game.moves({ square: selected, verbose: true }) : []
+  const targets = candidates.map(move => move.to)
   const files=flipped?'hgfedcba':'abcdefgh', ranks=flipped?[1,2,3,4,5,6,7,8]:[8,7,6,5,4,3,2,1]
-  function update(next:Chess){request.current++;setGame(next);setSelected(null);setAnalysis(null);setLoading(false);setError('');setCopied(false)}
+  function update(next:Chess){request.current++;setGame(next);setSelected(null);setPromotion([]);setAnalysis(null);setLoading(false);setError('');setCopied(false)}
   function replay(moves:string[]){const next=new Chess(game.getHeaders().FEN);moves.forEach(m=>next.move(m));return next}
-  function click(square:Square){
-    if(game.isGameOver())return
-    if(selected&&targets.includes(square)){const next=replay(history);next.move({from:selected,to:square,promotion:'q'});update(next)}
-    else setSelected(game.get(square)?.color===game.turn()&&selected!==square?square:null)
+
+  function play(move: Move) {
+    const next = replay(history)
+    next.move(move.san)
+    update(next)
   }
+
+  function click(square: Square) {
+    if (game.isGameOver() || promotion.length) return
+    const matches = candidates.filter(move => move.to === square)
+    if (matches.length > 1) {
+      setPromotion(matches)
+    } else if (matches[0]) {
+      play(matches[0])
+    } else {
+      setSelected(game.get(square)?.color === game.turn() && selected !== square ? square : null)
+    }
+  }
+
   function loadPosition(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     try {
@@ -55,11 +73,17 @@ function App(){
     <div hidden={mode!=='review'}><GameReview visible={mode==='review'}/></div>
     <div className="workspace" hidden={mode!=='practice'}><section className="board-panel" aria-label="Шахматная доска">
       <div className="player"><b>♚</b><div>{flipped?'Белые фигуры':'Чёрные фигуры'}<small>Игра на одной доске</small></div><span>{status}</span></div>
-      <div className="board">{ranks.flatMap((rank,ri)=>[...files].map((file,fi)=>{const square=`${file}${rank}` as Square,piece=game.get(square);return <button key={square} aria-label={`${square}${piece?` ${piece.color==='w'?'белые':'чёрные'} ${piece.type}`:''}`} aria-pressed={selected===square} onClick={()=>click(square)} className={`square ${(file.charCodeAt(0)-97+rank)%2===0?'light':'dark'} ${selected===square?'selected':''} ${last?.from===square||last?.to===square?'last':''}`}>
+      <div className="board">{ranks.flatMap((rank,ri)=>[...files].map((file,fi)=>{const square=`${file}${rank}` as Square,piece=game.get(square);return <button key={square} aria-label={`${square}${piece?` ${piece.color==='w'?'белые':'чёрные'} ${piece.type}`:''}`} aria-pressed={selected===square} disabled={promotion.length > 0} onClick={()=>click(square)} className={`square ${(file.charCodeAt(0)-97+rank)%2===0?'light':'dark'} ${selected===square?'selected':''} ${last?.from===square||last?.to===square?'last':''}`}>
         {fi===0&&<span className="rank">{rank}</span>}{ri===7&&<span className="file">{file}</span>}{piece&&<span className={`piece ${piece.color==='w'?'white':'black'}`}>{glyphs[piece.type]}</span>}{targets.includes(square)&&<span className={piece?'capture':'target'}/>}</button>}))}</div>
       <div className="player bottom"><b className="white-icon">♚</b><div>{flipped?'Чёрные фигуры':'Белые фигуры'}<small>{game.isGameOver()?'Партия завершена':`Ход ${game.turn()==='w'?'белых':'чёрных'}`}</small></div><i/></div>
       <div className="tools"><button disabled={!history.length} onClick={()=>update(replay(history.slice(0,-1)))}><ArrowLeft size={16}/>Отменить</button><button onClick={()=>setFlipped(!flipped)}><ArrowDownUp size={16}/>Перевернуть</button><button onClick={()=>update(new Chess())}><RotateCcw size={16}/>Новая партия</button></div>
-      <p className="hint">Выберите фигуру, затем поле для хода. Превращение пешки — в ферзя.</p><div className="fen"><span>FEN</span><input aria-label="Текущая позиция FEN" readOnly value={game.fen()}/><button aria-label="Скопировать FEN" onClick={copy}>{copied?<Check size={15}/>:<Copy size={15}/>}</button></div>
+      {promotion.length > 0 && <fieldset className="promotion-options">
+        <legend>Превратить пешку в</legend>
+        {promotion.map(move => <button type="button" className="secondary" key={move.san}
+          onClick={() => play(move)}>{promotionNames[move.promotion ?? '']}</button>)}
+        <button type="button" className="secondary" onClick={() => setPromotion([])}>Отменить выбор</button>
+      </fieldset>}
+      <p className="hint">Выберите фигуру, затем поле для хода.</p><div className="fen"><span>FEN</span><input aria-label="Текущая позиция FEN" readOnly value={game.fen()}/><button aria-label="Скопировать FEN" onClick={copy}>{copied?<Check size={15}/>:<Copy size={15}/>}</button></div>
       <details className="practice-position">
         <summary>Загрузить позицию по FEN</summary>
         <form onSubmit={loadPosition}>
