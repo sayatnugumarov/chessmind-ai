@@ -104,7 +104,7 @@ and use **До хода** and **После хода** to compare positions. With
 the board, use the arrow keys to move through the game. After requesting an explanation,
 click a move in an engine line to see the resulting position.
 
-In **Спросить о ходе**, type a supported command or dictate it in a browser that provides
+Open **Спросить о ходе голосом или текстом** to type a supported command or dictate it in a browser that provides
 speech recognition and grants microphone access. Review the transcription before submitting.
 Examples include **ход 2 чёрных**, **следующая ошибка**, and **что если Nc3?**. The last
 example checks a legal alternative from before the selected move using the existing
@@ -112,7 +112,7 @@ Stockfish-backed review API. **Проверить свою оценку пози
 attacks, defenses, or occupancy using the position before the move.
 
 After analysis, click a bar in **Оценка партии** to jump to that move. When the coach returns
-a reply, click its moves under the board. A hypothetical answer has a **Показать вариант на доске**
+a reply, click its moves in **Варианты** below the explanation. A hypothetical answer has a **Показать вариант на доске**
 button. Return to the recorded position with **После хода**. If the backend restarts during
 review, **Восстановить партию** resubmits the original PGN and keeps the selected move.
 
@@ -127,16 +127,18 @@ play and undo. The promotion menu offers all four legal pieces. Use **Разыг
 
 ### Review layout and evaluation bar
 
-On a wide display, the board stays in view while you scroll through the analysis.
-The layout uses the viewport height to size the board, and the position panel can scroll
-internally if there are more variation controls than fit. At widths up to 950 px,
-the board and analysis stack and scroll together.
+After opening a game, the upload form collapses to the player names and
+**Загрузить другую партию**. On desktop, the board stays in view while the analysis
+column scrolls with the page. The board uses the viewport height to leave room for
+its controls. The analysis column starts with the verdict, explanation, and
+clickable variations. Open the voice coach or position check as needed.
 
-After analysis, the vertical bar beside the board shows the evaluation of the position
-on screen. Use **До хода** and **После хода** to compare the scores. Flipping changes
-which end shows White while the score stays from White's point of view. An even position
-splits the bar in half. The exact score appears in text below the board. During a
-variation preview the bar is empty because the API does not score each replayed step.
+After analysis, the bar shows the displayed position's Stockfish evaluation. Use
+**До хода** and **После хода** to compare scores. The bar is beside the board on desktop
+and directly below it on phones. Its visible label uses one decimal for pawn scores
+and `M1`, `M2`, and so on for mate. Flip changes which end shows White while the score
+stays from White's point of view. During a variation preview the rail is empty because
+the API does not score each replayed step.
 
 ### Voice and board arrows
 

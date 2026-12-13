@@ -87,6 +87,7 @@ try {
 
   await boardSquare('h4, чёрные, ферзь').waitFor()
 
+  await button('Загрузить другую партию').click()
   await page.locator('input[type="file"]').setInputFiles({
     name: 'sample.pgn',
     mimeType: 'application/x-chess-pgn',
@@ -96,6 +97,8 @@ try {
   const upload = page.waitForResponse(response => response.url().endsWith('/api/games') && response.status() === 201)
   await button('Загрузить PGN').click()
   await upload
+  await button('Загрузить другую партию').waitFor()
+  assert.equal(await page.locator('.import-game').count(), 0)
   const analysis = page.waitForResponse(response => response.url().endsWith('/analyze') && response.ok())
   await button('Анализировать партию').click()
   const analyzed = await (await analysis).json()
@@ -166,13 +169,30 @@ try {
   await page.getByLabel('Моё утверждение').selectOption('empty')
   await button('Проверить').click()
   await page.getByText('Да. Поле g4 свободно.').waitFor()
+  await page.getByText('Проверить свою оценку позиции', { exact: true }).click()
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.evaluate(() => scrollTo(0, 0))
   await button('Объяснить выбранный ход').click()
   await review.locator('.coach-text').waitFor()
   const reply = page.locator('.line-preview > div').filter({ hasText: 'Ответ на сыгранный ход' })
   await reply.waitFor()
+  const aboveFold = await review.evaluate(node => {
+    const selectors = ['#review-board .board', '.coach-text', '.right-panel .line-preview']
+    return {
+      scroll: scrollY,
+      board: selectors.map(selector => {
+        const area = node.querySelector(selector).getBoundingClientRect()
+        return { top: area.top, bottom: area.bottom, inside: area.top >= 0 && area.bottom <= innerHeight }
+      })
+    }
+  })
+  assert.equal(aboveFold.scroll, 0)
+  assert.ok(aboveFold.board.every(area => area.inside), JSON.stringify(aboveFold.board))
+  assert.ok(aboveFold.board[1].bottom <= aboveFold.board[2].top)
   const red = board.locator('svg[data-kind="reply"]')
   await red.waitFor()
   assert.equal(await meter.getAttribute('aria-valuenow'), '0')
+  assert.equal(await meter.locator('.position-evaluation-score').innerText(), 'M1')
   assert.equal(await red.getAttribute('data-from'), 'd8')
   assert.equal(await red.getAttribute('data-to'), 'h4')
   assert.equal(await red.locator('line').getAttribute('x1'), '3.5')
@@ -190,9 +210,19 @@ try {
   assert.equal(await blue.getAttribute('data-to'), 'h4')
   await button('После хода').click()
   await red.waitFor()
-  await page.setViewportSize({ width: 390, height: 844 })
+  await page.setViewportSize({ width: 375, height: 812 })
   const smallArrow = await red.boundingBox()
-  assert.ok(smallArrow && smallArrow.width > 240 && smallArrow.width < 390)
+  assert.ok(smallArrow && smallArrow.width > 240 && smallArrow.width < 375)
+  const phone = await review.evaluate(node => {
+    const rect = selector => node.querySelector(selector).getBoundingClientRect()
+    const board = rect('#review-board .board')
+    const meter = rect('.position-evaluation')
+    const coach = rect('.coach-text')
+    const variations = rect('.right-panel .line-preview')
+    return board.bottom <= meter.top && meter.width > meter.height
+      && meter.bottom <= coach.top && coach.bottom <= variations.top
+  })
+  assert.ok(phone, 'Phone order should be board, evaluation bar, explanation and variations')
   assert.equal(await red.evaluate(svg => getComputedStyle(svg).pointerEvents), 'none')
   await page.setViewportSize({ width: 1400, height: 900 })
   const report = page.waitForEvent('download')
@@ -204,6 +234,8 @@ try {
   assert.match(reportText, /Stockfish/)
 
   assert.equal(await review.locator('.voice-coach').count(), 1)
+  assert.equal(await question.isVisible(), false)
+  await page.getByText('Спросить о ходе голосом или текстом', { exact: true }).click()
   await question.fill('Что если Nc3?')
   await button('Выполнить').click()
   await page.locator('.voice-coach .result').getByText(/Вариант Nc3.+Оценка для белых/s).waitFor()
@@ -265,7 +297,7 @@ try {
   assert.match(await practice.locator('.move-list').innerText(), /a8=N/)
   await button('Отменить').click()
   assert.equal(await page.getByLabel('Текущая позиция FEN').inputValue(), customFen)
-  await page.setViewportSize({ width: 390, height: 844 })
+  await page.setViewportSize({ width: 375, height: 812 })
   await button('Разбор PGN').click()
   assert.equal(await review.locator('.review-position').evaluate(node => getComputedStyle(node).position), 'static')
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Horizontal overflow on mobile')
@@ -280,7 +312,7 @@ try {
   assert.equal(await speed.inputValue(), '1.05')
   await page.getByRole('checkbox', { name: 'Стрелки' }).check()
   assert.deepEqual(errors, [])
-  console.log('PASS: demo, real Stockfish, timeline, voice controls, board arrows, sticky board, evaluation bar, hypothetical board preview, session recovery, request cancellation, history filters, report export, FEN, promotions and mobile layout')
+  console.log('PASS: demo, real Stockfish, timeline, voice controls, board arrows, compact review without scrolling, sticky board, evaluation bar, hypothetical board preview, session recovery, request cancellation, history filters, report export, FEN, promotions and mobile layout')
 } finally {
   await browser.close()
 }

@@ -10,16 +10,19 @@ import { Narration } from './Narration'
 import { demoGame, demoNotes } from './demo'
 import { useEffect, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
-import { LoaderCircle, Sparkles } from 'lucide-react'
+import { LoaderCircle } from 'lucide-react'
 import { api, ApiError, classifications, formatEvaluation, type Game, type Review, type Explanation } from './api'
 
 
-export default function GameReview({ visible, pgn, onPgnChange, onPractice }: {
+export default function GameReview({ visible, pgn, onPgnChange, importOpen, onImportOpenChange, onPractice }: {
   visible: boolean
   pgn: string
   onPgnChange: (pgn: string) => void
+  importOpen: boolean
+  onImportOpenChange: (open: boolean) => void
   onPractice: (fen: string) => void
 }) {
+  const [variationSlot, setVariationSlot] = useState<HTMLDivElement | null>(null)
   const [game, setGame] = useState<Game | null>(null)
   const [review, setReview] = useState<Review | null>(null)
   const [explanation, setExplanation] = useState<Explanation | null>(null)
@@ -82,6 +85,7 @@ export default function GameReview({ visible, pgn, onPgnChange, onPractice }: {
       setExpired(false)
       setHypothetical(null)
       setGame(result)
+      onImportOpenChange(false)
       setReview(null)
       setExplanation(null)
       setPly(Math.min(restorePly, result.moves.length))
@@ -114,11 +118,34 @@ export default function GameReview({ visible, pgn, onPgnChange, onPractice }: {
   const demo = game === demoGame
   const current = game?.moves.find(m => m.ply === ply)
   const move = review?.moves.find(m => m.ply === ply)
+  const players = game && `${game.headers.White || 'Белые'} — ${game.headers.Black || 'Чёрные'}`
+
+  function openImporter() {
+    onImportOpenChange(true)
+    requestAnimationFrame(() => document.getElementById('pgn')?.focus())
+  }
+
+  function openDemo() {
+    setExpired(false)
+    setHypothetical(null)
+    setGame(demoGame)
+    setReview(null)
+    setExplanation(null)
+    setPly(3)
+    setError('')
+    onImportOpenChange(false)
+  }
+
   return <div className="review-layout">
-    <ImportGame pgn={pgn} onPgnChange={onPgnChange} onUpload={() => upload(pgn)} busy={busy} health={health} onCheckHealth={() => setHealthCheck(check => check + 1)}
-      onDemo={() => {
-        setExpired(false); setHypothetical(null); setGame(demoGame); setReview(null); setExplanation(null); setPly(3); setError('')
-      }}/>
+    {game && !importOpen ? <div className="pgn-card loaded-game">
+      <strong>{players}</strong>
+      <button type="button" className="secondary" disabled={!!busy} onClick={openImporter}>Загрузить другую партию</button>
+    </div> : <>
+      {game && <button type="button" className="secondary close-import" disabled={!!busy}
+        onClick={() => onImportOpenChange(false)}>Свернуть загрузку</button>}
+      <ImportGame pgn={pgn} onPgnChange={onPgnChange} onUpload={() => upload(pgn)}
+        busy={busy} health={health} onCheckHealth={() => setHealthCheck(check => check + 1)} onDemo={openDemo}/>
+    </>}
     {busy && <button type="button" className="secondary" onClick={cancelRequest}>Перестать ждать</button>}
     {error && !expired && <p className="review-error" role="alert">{error}</p>}
     {expired && <div className="review-error">
@@ -127,23 +154,72 @@ export default function GameReview({ visible, pgn, onPgnChange, onPractice }: {
         Восстановить партию
       </button>
     </div>}
-    <div className="workspace review-workspace"><div className="review-position"><ReviewBoard game={game} move={current} reviewed={move} initialEvaluation={review?.moves[0]?.eval_before} ply={ply} explanation={explanation} hypothetical={hypothetical} disabled={busy === 'upload'} flipped={flipped} onFlip={() => setFlipped(!flipped)} onSelect={select} onPractice={onPractice}/>
-
-    </div><aside className="right-panel"><section className="analysis-card"><div className="card-top"><span><Sparkles size={21}/></span><small>РАЗБОР ПАРТИИ</small></div><h2>Найдите важный момент.</h2><p className="description">Stockfish оценит ходы, а тренер объяснит выбранный ход.</p>{!demo && <button className="analyze review-analyze" disabled={!game?.moves.length || !!busy || expired} onClick={analyze}>{busy==='analyze' && <LoaderCircle className="spin" size={18}/>} {busy==='analyze'?'Анализируем партию…':'Анализировать партию'}</button>}
-      {busy==='analyze'&&<p className="hint" role="status">Обычно 5–10 секунд; длинная партия потребует больше времени.</p>}
-      {review&&<div className="critical"><strong>Критические моменты</strong><div>{review.critical_moments.length?review.critical_moments.map(p=>{const m=game?.moves.find(m=>m.ply===p);return <button key={p} disabled={busy==='upload'} className="secondary" onClick={()=>select(p)}>{m?`${m.move_number}${m.color==='white'?'.':'…'} ${m.san}`:`Полуход ${p}`}</button>}):<p>Ошибок и грубых ошибок не найдено.</p>}</div></div>}
-      {game && review && <button type="button" className="secondary start-position" onClick={() => downloadReview(game, review, explanation)}>Скачать разбор</button>}
-      {move&&<div className="move-facts"><span className={`classification ${move.classification}`}>{classifications[move.classification]}</span><h3>{move.san} <span>→ {formatEvaluation(move.eval_after)}</span></h3><p>Оценка со стороны белых · потеря: {(move.cp_loss/100).toFixed(2)} пешки</p><p>Лучший ход: <strong>{move.best_move_san ?? '—'}</strong></p></div>}
-      {!demo && <button className="secondary explain-button" disabled={!game || ply===0 || !!busy || expired} onClick={explain}>{busy==='explain'?<><LoaderCircle className="spin" size={16}/>Готовим объяснение…</>:'Объяснить выбранный ход'}</button>}
-      {ply===0&&<p className="hint">Выберите ход, чтобы получить объяснение.</p>}
-      {demo && ply > 0 && <div className="result"><div className="result-label">ДЕМОНСТРАЦИОННЫЙ РАЗБОР</div><p>{demoNotes[ply]}</p>{visible && <Narration key={ply} text={demoNotes[ply]}/>}</div>}
-      {explanation&&<div className="result" aria-live="polite"><div className="result-label">{explanation.llm_used?'ОБЪЯСНЕНИЕ ИИ':'ОБЪЯСНЕНИЕ ПО ДАННЫМ ДВИЖКА'}</div><p className="coach-text">{explanation.explanation}</p>{visible && <Narration key={explanation.ply} text={explanation.explanation}/>}{!explanation.llm_used&&<p className="fallback-note">ИИ недоступен. Показано шаблонное объяснение.{explanation.error && ` Причина: ${explanation.error}`}</p>}{explanation.facts.best_lines[0]&&<p><strong>Лучший вариант:</strong> {explanation.facts.best_lines[0].moves_san.join(' → ')}</p>}<p><strong>Продолжение после хода:</strong> {explanation.facts.reply_line?.moves_san.join(' → ') || 'Партия завершена'}</p></div>}
-    </section>
-      {game && review && <EvaluationTimeline game={game} review={review} ply={ply} disabled={busy === 'upload'} onSelect={select}/>}
-    {visible && game && <VoiceCoach key={`voice-${game.game_id}-${ply}`} game={game} ply={ply} review={review} explanation={explanation} onSelect={select} onVariation={variation => { setHypothetical({ ...variation }); document.getElementById('review-board')?.scrollIntoView({ block: 'nearest' }) }} disabled={!!busy || expired}/>}
-    {current && <PositionCheck key={`check-${game?.game_id}-${ply}`} move={current}/>}
-    <MoveHistory key={game?.game_id ?? 'no-game'} game={game} review={review} ply={ply} disabled={busy === 'upload'} onSelect={select}/></aside></div>
+    <div className="workspace review-workspace">
+      <div className="review-position">
+        <ReviewBoard game={game} move={current} reviewed={move} initialEvaluation={review?.moves[0]?.eval_before}
+          ply={ply} explanation={explanation} hypothetical={hypothetical} variationSlot={variationSlot} disabled={busy === 'upload'}
+          flipped={flipped} onFlip={() => setFlipped(!flipped)} onSelect={select} onPractice={onPractice}/>
+      </div>
+      <aside className="right-panel">
+        <section className="analysis-card review-coach" aria-label="Разбор хода">
+          <div className="review-verdict">
+            <h2>{current ? current.san : 'Разбор партии'}</h2>
+            {move && <span className={`classification ${move.classification}`}>{classifications[move.classification]}</span>}
+            {move && <span className="verdict-score">{formatEvaluation(move.eval_after)}</span>}
+          </div>
+          {move && <p className="review-facts">
+            Лучший ход <strong>{move.best_move_san ?? '—'}</strong> · потеря {(move.cp_loss / 100).toFixed(2)} пешки
+          </p>}
+          {!demo && <div className="review-actions">
+            <button type="button" className="secondary" disabled={!game?.moves.length || !!busy || expired} onClick={analyze}>
+              {busy === 'analyze' && <LoaderCircle className="spin" size={15}/>}
+              {busy === 'analyze' ? 'Анализируем партию…' : 'Анализировать партию'}
+            </button>
+            <button type="button" className="secondary" disabled={!game || !ply || !!busy || expired} onClick={explain}>
+              {busy === 'explain' && <LoaderCircle className="spin" size={15}/>}
+              {busy === 'explain' ? 'Готовим объяснение…' : 'Объяснить выбранный ход'}
+            </button>
+          </div>}
+          {game && ply === 0 && <p className="hint">Выберите ход, чтобы получить объяснение.</p>}
+          {demo && ply > 0 && <div className="result">
+            <div className="result-label">ДЕМОНСТРАЦИОННЫЙ РАЗБОР</div>
+            <p>{demoNotes[ply]}</p>
+            {visible && <Narration key={ply} text={demoNotes[ply]}/>}
+          </div>}
+          {explanation && <div className="result" aria-live="polite">
+            <div className="result-label">{explanation.llm_used ? 'ОБЪЯСНЕНИЕ ИИ' : 'ОБЪЯСНЕНИЕ ПО ДАННЫМ ДВИЖКА'}</div>
+            <p className="coach-text">{explanation.explanation}</p>
+            {visible && <Narration key={explanation.ply} text={explanation.explanation}/>}
+            {!explanation.llm_used && explanation.error && <details className="fallback-note">
+              <summary>Почему показан шаблон?</summary><p>{explanation.error}</p>
+            </details>}
+          </div>}
+        </section>
+        <div className="variation-slot" ref={setVariationSlot}/>
+        {game && review && <section className="history-card review-critical critical" aria-label="Критические моменты">
+          <div className="section-title">
+            <h3>Критические моменты</h3>
+            <button type="button" className="secondary" onClick={() => downloadReview(game, review, explanation)}>Скачать разбор</button>
+          </div>
+          <div>{review.critical_moments.length ? review.critical_moments.map(p => {
+            const critical = game.moves.find(m => m.ply === p)
+            return <button type="button" key={p} disabled={busy === 'upload'} className="secondary" onClick={() => select(p)}>
+              {critical ? `${critical.move_number}${critical.color === 'white' ? '.' : '…'} ${critical.san}` : `Полуход ${p}`}
+            </button>
+          }) : <p>Ошибок и грубых ошибок не найдено.</p>}</div>
+        </section>}
+        {game && review && <EvaluationTimeline game={game} review={review} ply={ply} disabled={busy === 'upload'} onSelect={select}/>}
+        {visible && game && <details className="history-card review-voice">
+          <summary>Спросить о ходе голосом или текстом</summary>
+          <VoiceCoach key={`voice-${game.game_id}-${ply}`} game={game} ply={ply} review={review} explanation={explanation}
+            onSelect={select} onVariation={variation => {
+              setHypothetical({ ...variation })
+              document.getElementById('review-board')?.scrollIntoView({ block: 'nearest' })
+            }} disabled={!!busy || expired}/>
+        </details>}
+        {current && <PositionCheck key={`check-${game?.game_id}-${ply}`} move={current}/>}
+        <MoveHistory key={game?.game_id ?? 'no-game'} game={game} review={review} ply={ply} disabled={busy === 'upload'} onSelect={select}/>
+      </aside>
+    </div>
   </div>
 }
-
-
