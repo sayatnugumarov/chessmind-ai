@@ -70,7 +70,13 @@ try {
     return { voice, rate }
   }), { voice: 'natural', rate: 0.95 })
   await moves.last().click()
-  assert.deepEqual(await page.evaluate(() => window.testSpeechCalls), ['speak', 'cancel'])
+  assert.deepEqual(await page.evaluate(() => window.testSpeechCalls), ['speak', 'speak', 'cancel'])
+  const demoSentences = await page.evaluate(() => window.testSpeechOptions.map(item => item.text))
+  assert.equal(demoSentences.length, 2)
+  assert.match(demoSentences[0], /гэ четыре/)
+  await button('Озвучить объяснение').click()
+  await button('Остановить').click()
+  assert.equal(await page.evaluate(() => window.testSpeechCalls.at(-1)), 'cancel')
   await boardSquare('h4, чёрные, ферзь').waitFor()
 
   await page.locator('input[type="file"]').setInputFiles({
