@@ -186,7 +186,7 @@ and reset on restart. Deployment is optional for the course; the local README st
 | 6 | Claimed the coach had *invented* Nc3; Nc3 was in fact in the engine's top lines | Checking the actual facts sent to the LLM | Corrected the claim to the user; no code change |
 | 7 | Its own "don't describe geometry" rule made the coach say *that* 2…Qh4# mates but not *why* | Browser review of PR #1 against the stated check | Computed mate facts and the null-move test (D10) |
 | 8 | Wrote a confusing leftover expression in the evaluation runner | Re-reading its own code before running it | Rewritten before the first run |
-| 9 | Three evaluation grading bugs (missed slang "блут", mate-in-2 not counted, regrade used new engine lines) | Reading flagged answers by hand; an implausible number change after a fix | Fixed, fresh full run (D14) |
+| 9 | Three evaluation grading bugs (missed slang "блут", mate-in-2 not counted, regrade used new engine lines) | Reading flagged answers by hand; an implausible number change after a fix | Fixed, fresh full run (D16) |
 | 10 | Kept working on `integration` instead of the planned `backend` branch without pointing out the drift | The team asked why `backend` was unused | Short task branches + pull requests for the remaining work |
 | 11 | Added `Co-Authored-By: Claude` lines to commits, which made "Claude" a GitHub contributor | Seen on GitHub's contributors page | History rewritten with backups; attribution turned off in settings |
 
