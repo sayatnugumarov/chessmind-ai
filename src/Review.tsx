@@ -32,7 +32,25 @@ export default function GameReview({ visible, pgn, onPgnChange, onPractice }: {
   const [healthCheck, setHealthCheck] = useState(0)
   const [health, setHealth] = useState('Проверяем соединение…')
   const generation = useRef(0)
-  useEffect(() => () => { generation.current++ }, [])
+  const activeRequest = useRef<AbortController | null>(null)
+  useEffect(() => () => {
+    generation.current++
+    activeRequest.current?.abort()
+  }, [])
+
+  function startRequest() {
+    activeRequest.current?.abort()
+    const controller = new AbortController()
+    activeRequest.current = controller
+    return { id: ++generation.current, signal: controller.signal }
+  }
+
+  function cancelRequest() {
+    generation.current++
+    activeRequest.current?.abort()
+    activeRequest.current = null
+    setBusy(null)
+  }
   useEffect(() => {
     let active = true
     setHealth('Проверяем соединение…')
@@ -52,10 +70,10 @@ export default function GameReview({ visible, pgn, onPgnChange, onPractice }: {
   async function upload(source: string, restorePly = 0) {
     const submitted = source.trim()
     if (!submitted) { setError('Вставьте PGN партии.'); return }
-    const id = ++generation.current
+    const { id, signal } = startRequest()
     setBusy('upload'); setError('')
     try {
-      const result = await api.upload(submitted)
+      const result = await api.upload(submitted, signal)
       if (id !== generation.current) return
       new Chess(result.start_fen)
       result.moves.forEach(move => new Chess(move.fen_after))
@@ -67,28 +85,29 @@ export default function GameReview({ visible, pgn, onPgnChange, onPractice }: {
       setExplanation(null)
       setPly(Math.min(restorePly, result.moves.length))
     } catch (e) { if (id === generation.current) fail(e) }
-    finally { if (id === generation.current) setBusy(null) }
+    finally { if (id === generation.current) { activeRequest.current = null; setBusy(null) } }
   }
   async function analyze() {
     if (!game || expired) return
-    const id = ++generation.current
+    const { id, signal } = startRequest()
     setBusy('analyze'); setError('')
-    try { const result = await api.analyze(game.game_id); if (id === generation.current) setReview(result) }
+    try { const result = await api.analyze(game.game_id, signal); if (id === generation.current) setReview(result) }
     catch (e) { if (id === generation.current) fail(e, true) }
-    finally { if (id === generation.current) setBusy(null) }
+    finally { if (id === generation.current) { activeRequest.current = null; setBusy(null) } }
   }
   async function explain() {
     if (!game || !ply || expired) return
-    const id = ++generation.current
+    const { id, signal } = startRequest()
     setBusy('explain'); setError(''); setExplanation(null)
-    try { const result = await api.explain(game.game_id, ply); if (id === generation.current) setExplanation(result) }
+    try { const result = await api.explain(game.game_id, ply, signal); if (id === generation.current) setExplanation(result) }
     catch (e) { if (id === generation.current) fail(e, true) }
-    finally { if (id === generation.current) setBusy(null) }
+    finally { if (id === generation.current) { activeRequest.current = null; setBusy(null) } }
   }
   function select(next: number) {
     if (!game || next < 0 || next > game.moves.length) return
     // Selection cancels a stale explanation, but keeps a game-wide analysis running.
-    if (busy === 'explain') { generation.current++; setBusy(null) }
+    if (next === ply) return
+    if (busy === 'explain') cancelRequest()
     setHypothetical(null); setPly(next); setExplanation(null); setError('')
   }
   const demo = game === demoGame
@@ -99,6 +118,7 @@ export default function GameReview({ visible, pgn, onPgnChange, onPractice }: {
       onDemo={() => {
         setExpired(false); setHypothetical(null); setGame(demoGame); setReview(null); setExplanation(null); setPly(3); setError('')
       }}/>
+    {busy && <button type="button" className="secondary" onClick={cancelRequest}>Перестать ждать</button>}
     {error && !expired && <p className="review-error" role="alert">{error}</p>}
     {expired && <div className="review-error">
       <p role="alert">{error || 'Сервер потерял сессию партии. Загрузите её повторно, чтобы продолжить анализ.'}</p>

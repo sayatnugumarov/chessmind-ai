@@ -34,6 +34,7 @@ export function VoiceCoach({ game, ply, review, explanation, onSelect, onVariati
   const [listening, setListening] = useState(false)
   const [micError, setMicError] = useState('')
   const generation = useRef(0)
+  const activeRequest = useRef<AbortController | null>(null)
   const recording = useRef<Recognition | null>(null)
   const browser = window as Window & {
     SpeechRecognition?: new () => Recognition
@@ -42,6 +43,7 @@ export function VoiceCoach({ game, ply, review, explanation, onSelect, onVariati
   const SpeechInput = browser.SpeechRecognition ?? browser.webkitSpeechRecognition
   useEffect(() => () => {
     generation.current++
+    activeRequest.current?.abort()
     const mic = recording.current
     if (mic) {
       mic.onend = mic.onerror = mic.onresult = null
@@ -70,6 +72,8 @@ export function VoiceCoach({ game, ply, review, explanation, onSelect, onVariati
     event.preventDefault()
     if (!input.trim() || disabled || pending || listening) return
     const request = ++generation.current
+    const controller = new AbortController()
+    activeRequest.current = controller
     setAnswer('')
     setVariation(null)
     setPending(true)
@@ -84,9 +88,9 @@ export function VoiceCoach({ game, ply, review, explanation, onSelect, onVariati
           setAnswer('Ход ' + action.san + ' легален. Чтобы получить оценку Stockfish, загрузите PGN на сервер и задайте вопрос ещё раз.')
           return
         }
-        const scenario = await api.upload(action.pgn)
+        const scenario = await api.upload(action.pgn, controller.signal)
         if (request !== generation.current) return
-        const result = await api.explain(scenario.game_id, 1)
+        const result = await api.explain(scenario.game_id, 1, controller.signal)
         if (request !== generation.current) return
         const reply = result.facts.reply_line?.moves_san ?? []
         setVariation({ ...alternative, moves: [action.san, ...reply] })
@@ -101,7 +105,7 @@ export function VoiceCoach({ game, ply, review, explanation, onSelect, onVariati
       }
       const best = review?.moves.find(move => move.ply === ply)?.best_move_san
       if (action.kind === 'best' && best) { setAnswer('Лучший ход по анализу Stockfish: ' + best + '.'); return }
-      const data = explanation ?? await api.explain(game.game_id, ply)
+      const data = explanation ?? await api.explain(game.game_id, ply, controller.signal)
       if (request !== generation.current) return
       if (action.kind === 'explain') setAnswer(data.explanation)
       else {
@@ -111,7 +115,7 @@ export function VoiceCoach({ game, ply, review, explanation, onSelect, onVariati
     } catch (error) {
       if (request === generation.current) setAnswer(error instanceof Error ? error.message : 'Не удалось получить ответ.')
     } finally {
-      if (request === generation.current) setPending(false)
+      if (request === generation.current) { activeRequest.current = null; setPending(false) }
     }
   }
 
