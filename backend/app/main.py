@@ -27,7 +27,7 @@ log = logging.getLogger("chessmind")
 class GameRecord:
     parsed: ParsedGame
     analysis: dict[float, list[schemas.MoveAnalysis]] = field(default_factory=dict)
-    explanations: dict[int, schemas.Explanation] = field(default_factory=dict)
+    explanations: dict[tuple[int, str], schemas.Explanation] = field(default_factory=dict)  # (ply, language)
     # Engine facts per ply, shared by /lines and /explain, so the variations shown on the
     # board are exactly the lines the AI explains.
     facts: dict[int, schemas.EngineFacts] = field(default_factory=dict)
@@ -122,8 +122,9 @@ def create_app(
     def explain(body: schemas.ExplainRequest, request: Request):
         record = _get_record(request, body.game_id)
         _check_ply(record, body.ply)
-        if body.ply in record.explanations:
-            return record.explanations[body.ply]  # cached: free, not counted
+        language = body.language or request.app.state.language
+        if (body.ply, language) in record.explanations:
+            return record.explanations[body.ply, language]  # cached: free, not counted
         if not request.app.state.explain_limiter.allow(client_key(request, settings.trust_proxy)):
             raise HTTPException(
                 status_code=429,
@@ -132,12 +133,12 @@ def create_app(
 
         move = record.parsed.moves[body.ply - 1]
         facts = _ensure_facts(request, record, body.ply)
-        text, llm_used, error = explain_move(move, facts, request.app.state.llm, request.app.state.language)
+        text, llm_used, error = explain_move(move, facts, request.app.state.llm, language)
         result = schemas.Explanation(
             game_id=body.game_id, ply=body.ply, explanation=text, llm_used=llm_used, error=error, facts=facts
         )
         if llm_used:  # only cache real answers, so a later retry can succeed
-            record.explanations[body.ply] = result
+            record.explanations[body.ply, language] = result
         return result
 
     # Serve the built frontend last, so every /api route above wins over it.
