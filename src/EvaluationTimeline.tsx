@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { formatEvaluation } from './api'
 import type { Game, Review } from './api'
 import { whiteEvaluationShare } from './evaluation'
+import { useLanguage } from './locale'
 import './evaluation-timeline.css'
 
 export function EvaluationTimeline({ game, review, ply, disabled, onSelect }: {
@@ -11,10 +12,11 @@ export function EvaluationTimeline({ game, review, ply, disabled, onSelect }: {
   disabled: boolean
   onSelect: (ply: number) => void
 }) {
+  const { language, t } = useLanguage()
   const moves = new Map(game.moves.map(move => [move.ply, move]))
   const first = review.moves[0]
   const points = first ? [
-    { ply: 0, label: 'Начало партии', caption: 'Старт', value: first.eval_before },
+    { ply: 0, label: t("Начало партии", "Партияның басы", "Starting position"), caption: t("Старт", "Басы", "Start"), value: first.eval_before },
     ...review.moves.map(entry => {
       const move = moves.get(entry.ply)
       const label = move ? `${move.move_number}${move.color === 'white' ? '.' : '…'} ${move.san}` : entry.san
@@ -39,17 +41,17 @@ export function EvaluationTimeline({ game, review, ply, disabled, onSelect }: {
 
   return <section className="evaluation-timeline" aria-labelledby="evaluation-title">
     <div className="evaluation-heading">
-      <h3 id="evaluation-title">Оценка партии</h3>
+      <h3 id="evaluation-title">{t("Оценка партии", "Партия бағасы", "Game evaluation")}</h3>
       {selected && <output aria-live="polite" className="evaluation-selected">
-        {selected.label} <strong>{formatEvaluation(selected.value)}</strong>
+        {selected.label} <strong>{formatEvaluation(selected.value, language)}</strong>
       </output>}
     </div>
-    <div ref={track} className="evaluation-track" role="group" aria-label="Оценки по ходам">
+    <div ref={track} className="evaluation-track" role="group" aria-label={t("Оценки по ходам", "Жүрістердің бағалары", "Move evaluations")}>
       {points.map(point => {
         const balance = (whiteEvaluationShare(point.value) - 50) * 2
         const height = Math.abs(balance)
-        const score = formatEvaluation(point.value)
-        const label = `${point.label}, ${score}${critical.has(point.ply) ? ', критический ход' : ''}`
+        const score = formatEvaluation(point.value, language)
+        const label = `${point.label}, ${score}${critical.has(point.ply) ? t(", критический ход", ", шешуші жүріс", ", critical move") : ''}`
         return <button key={point.ply} type="button" className="evaluation-step" disabled={disabled}
           aria-pressed={ply === point.ply} aria-label={label} title={label}
           ref={ply === point.ply ? active : null} onClick={() => onSelect(point.ply)}>

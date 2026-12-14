@@ -98,6 +98,10 @@ node --experimental-strip-types scripts/check-integration.mjs
 
 ## Review controls on the frontend branch
 
+Use the language selector beside the page title to switch between Russian, Kazakh, and English.
+The browser remembers the interface language. The coach displays explanations in
+the language configured on the server and accepts Russian voice commands.
+
 Choose a PGN file or paste the game notation, then click **Загрузить PGN**. To try the
 interface before starting the server, click **Открыть демо без сервера**. Select a move
 and use **До хода** and **После хода** to compare positions. With keyboard focus on

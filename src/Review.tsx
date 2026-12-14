@@ -11,7 +11,8 @@ import { demoGame, demoNotes } from './demo'
 import { useEffect, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { LoaderCircle } from 'lucide-react'
-import { api, ApiError, classifications, formatEvaluation, type Game, type Review, type Explanation, type EngineFacts } from './api'
+import { api, ApiError, apiErrorMessage, classificationLabel, formatEvaluation, type Game, type Review, type Explanation, type EngineFacts } from './api'
+import { useLanguage } from './locale'
 
 
 export default function GameReview({ visible, pgn, onPgnChange, importOpen, onImportOpenChange, onPractice }: {
@@ -22,6 +23,7 @@ export default function GameReview({ visible, pgn, onPgnChange, importOpen, onIm
   onImportOpenChange: (open: boolean) => void
   onPractice: (fen: string) => void
 }) {
+  const { language, t } = useLanguage()
   const [variationSlot, setVariationSlot] = useState<HTMLDivElement | null>(null)
   const [game, setGame] = useState<Game | null>(null)
   const [review, setReview] = useState<Review | null>(null)
@@ -31,11 +33,18 @@ export default function GameReview({ visible, pgn, onPgnChange, importOpen, onIm
   const [ply, setPly] = useState(0)
   const [flipped, setFlipped] = useState(false)
   const [busy, setBusy] = useState<'upload' | 'analyze' | 'explain' | null>(null)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<{ cause: unknown } | 'empty' | null>(null)
+  const errorMessage = error === 'empty' ? t('Вставьте PGN партии.', 'Партияның PGN жазбасын қойыңыз.', "Paste the game PGN.") : error && apiErrorMessage(error.cause, language)
   const [uploadedPgn, setUploadedPgn] = useState('')
   const [expired, setExpired] = useState(false)
   const [healthCheck, setHealthCheck] = useState(0)
-  const [health, setHealth] = useState('Проверяем соединение…')
+  const [health, setHealth] = useState<'loading' | 'ready' | 'noEngine' | 'offline'>('loading')
+  const healthMessages = {
+    loading: t('Проверяем соединение…', 'Байланыс тексеріліп жатыр…', "Checking connection…"),
+    ready: t('Stockfish готов', 'Stockfish дайын', "Stockfish is ready"),
+    noEngine: t('Сервер доступен · движок не настроен', 'Сервер қолжетімді · қозғалтқыш бапталмаған', "Server online · engine unconfigured"),
+    offline: t('Бэкенд недоступен · запустите сервер', 'Сервер қолжетімсіз · оны іске қосыңыз', "Server offline · start the backend")
+  }
   const generation = useRef(0)
   const activeRequest = useRef<AbortController | null>(null)
   useEffect(() => () => {
@@ -58,25 +67,25 @@ export default function GameReview({ visible, pgn, onPgnChange, importOpen, onIm
   }
   useEffect(() => {
     let active = true
-    setHealth('Проверяем соединение…')
+    setHealth('loading')
     api.health()
       .then(status => {
-        if (active) setHealth(status.engine ? 'Stockfish готов' : 'Сервер доступен · движок не настроен')
+        if (active) setHealth(status.engine ? 'ready' : 'noEngine')
       })
-      .catch(() => { if (active) setHealth('Бэкенд недоступен · запустите сервер') })
+      .catch(() => { if (active) setHealth('offline') })
     return () => { active = false }
   }, [healthCheck])
 
   function fail(e: unknown, checkSession = false) {
-    setError(e instanceof Error ? e.message : 'Не удалось выполнить запрос.')
+    setError({ cause: e })
     if (checkSession && e instanceof ApiError && e.status === 404) setExpired(true)
   }
 
   async function upload(source: string, restorePly = 0) {
     const submitted = source.trim()
-    if (!submitted) { setError('Вставьте PGN партии.'); return }
+    if (!submitted) { setError('empty'); return }
     const { id, signal } = startRequest()
-    setBusy('upload'); setError('')
+    setBusy('upload'); setError(null)
     try {
       const result = await api.upload(submitted, signal)
       if (id !== generation.current) return
@@ -96,7 +105,7 @@ export default function GameReview({ visible, pgn, onPgnChange, importOpen, onIm
   async function analyze() {
     if (!game || expired) return
     const { id, signal } = startRequest()
-    setBusy('analyze'); setError('')
+    setBusy('analyze'); setError(null)
     try { const result = await api.analyze(game.game_id, signal); if (id === generation.current) setReview(result) }
     catch (e) { if (id === generation.current) fail(e, true) }
     finally { if (id === generation.current) { activeRequest.current = null; setBusy(null) } }
@@ -104,7 +113,7 @@ export default function GameReview({ visible, pgn, onPgnChange, importOpen, onIm
   async function explain() {
     if (!game || !ply || expired) return
     const { id, signal } = startRequest()
-    setBusy('explain'); setError(''); setExplanation(null)
+    setBusy('explain'); setError(null); setExplanation(null)
     try { const result = await api.explain(game.game_id, ply, signal); if (id === generation.current) setExplanation(result) }
     catch (e) { if (id === generation.current) fail(e, true) }
     finally { if (id === generation.current) { activeRequest.current = null; setBusy(null) } }
@@ -114,7 +123,7 @@ export default function GameReview({ visible, pgn, onPgnChange, importOpen, onIm
     // Selection cancels a stale explanation, but keeps a game-wide analysis running.
     if (next === ply) return
     if (busy === 'explain') cancelRequest()
-    setHypothetical(null); setPly(next); setExplanation(null); setError('')
+    setHypothetical(null); setPly(next); setExplanation(null); setError(null)
   }
   const demo = game === demoGame
 
@@ -136,7 +145,7 @@ export default function GameReview({ visible, pgn, onPgnChange, importOpen, onIm
   // Prefer the already-loaded lines: the explanation carries the same facts (one server cache) but as a
   // new object, and a new object would make the board reset an open variation preview.
   const facts = loadedLines ?? explanation?.facts ?? null
-  const players = game && `${game.headers.White || 'Белые'} — ${game.headers.Black || 'Чёрные'}`
+  const players = game && `${game.headers.White || t("Белые", "Ақтар", "White")} — ${game.headers.Black || t("Чёрные", "Қаралар", "Black")}`
 
   function openImporter() {
     onImportOpenChange(true)
@@ -150,26 +159,26 @@ export default function GameReview({ visible, pgn, onPgnChange, importOpen, onIm
     setReview(null)
     setExplanation(null)
     setPly(3)
-    setError('')
+    setError(null)
     onImportOpenChange(false)
   }
 
   return <div className="review-layout">
     {game && !importOpen ? <div className="pgn-card loaded-game">
       <strong>{players}</strong>
-      <button type="button" className="secondary" disabled={!!busy} onClick={openImporter}>Загрузить другую партию</button>
+      <button type="button" className="secondary" disabled={!!busy} onClick={openImporter}>{t("Загрузить другую партию", "Басқа партия жүктеу", "Load another game")}</button>
     </div> : <>
       {game && <button type="button" className="secondary close-import" disabled={!!busy}
-        onClick={() => onImportOpenChange(false)}>Свернуть загрузку</button>}
+        onClick={() => onImportOpenChange(false)}>{t("Свернуть загрузку", "Жүктеу бөлімін жинау", "Hide upload form")}</button>}
       <ImportGame pgn={pgn} onPgnChange={onPgnChange} onUpload={() => upload(pgn)}
-        busy={busy} health={health} onCheckHealth={() => setHealthCheck(check => check + 1)} onDemo={openDemo}/>
+        busy={busy} health={healthMessages[health]} onCheckHealth={() => setHealthCheck(check => check + 1)} onDemo={openDemo}/>
     </>}
-    {busy && <button type="button" className="secondary" onClick={cancelRequest}>Перестать ждать</button>}
-    {error && !expired && <p className="review-error" role="alert">{error}</p>}
+    {busy && <button type="button" className="secondary" onClick={cancelRequest}>{t("Перестать ждать", "Күтуді тоқтату", "Stop waiting")}</button>}
+    {error && !expired && <p className="review-error" role="alert">{errorMessage}</p>}
     {expired && <div className="review-error">
-      <p role="alert">{error || 'Сервер потерял сессию партии. Загрузите её повторно, чтобы продолжить анализ.'}</p>
+      <p role="alert">{errorMessage || t("Сервер потерял сессию партии. Загрузите её повторно, чтобы продолжить анализ.", "Сервер партияны жадынан жоғалтты. Талдауды жалғастыру үшін партияны қайта жүктеңіз.", "The server lost this game session. Reload the PGN to continue.")}</p>
       <button className="secondary" disabled={!!busy || !uploadedPgn} onClick={() => upload(uploadedPgn, ply)}>
-        Восстановить партию
+        {t('Восстановить партию', 'Партияны қалпына келтіру', "Restore game")}
       </button>
     </div>}
     <div className="workspace review-workspace">
@@ -179,56 +188,58 @@ export default function GameReview({ visible, pgn, onPgnChange, importOpen, onIm
           flipped={flipped} onFlip={() => setFlipped(!flipped)} onSelect={select} onPractice={onPractice}/>
       </div>
       <aside className="right-panel">
-        <section className="analysis-card review-coach" aria-label="Разбор хода">
+        <section className="analysis-card review-coach" aria-label={t("Разбор хода", "Жүрісті талдау", "Move review")}>
           <div className="review-verdict">
-            <h2>{current ? current.san : 'Разбор партии'}</h2>
-            {move && <span className={`classification ${move.classification}`}>{classifications[move.classification]}</span>}
-            {move && <span className="verdict-score">{formatEvaluation(move.eval_after)}</span>}
+            <h2>{current ? current.san : t("Разбор партии", "Партияны талдау", "Game review")}</h2>
+            {move && <span className={`classification ${move.classification}`}>{classificationLabel(move.classification, language)}</span>}
+            {move && <span className="verdict-score">{formatEvaluation(move.eval_after, language)}</span>}
           </div>
           {move && <p className="review-facts">
-            Лучший ход <strong>{move.best_move_san ?? '—'}</strong> · потеря {(move.cp_loss / 100).toFixed(2)} пешки
+            {t('Лучший ход', 'Үздік жүріс', "Best move")} <strong>{move.best_move_san ?? '—'}</strong>{' · '}
+            {t(`потеря ${(move.cp_loss / 100).toFixed(2)} пешки`, `жоғалту: ${(move.cp_loss / 100).toFixed(2)} пешке`, `lost ${(move.cp_loss / 100).toFixed(2)} pawns`)}
           </p>}
           {!demo && <div className="review-actions">
             <button type="button" className="secondary" disabled={!game?.moves.length || !!busy || expired} onClick={analyze}>
               {busy === 'analyze' && <LoaderCircle className="spin" size={15}/>}
-              {busy === 'analyze' ? 'Анализируем партию…' : 'Анализировать партию'}
+              {busy === 'analyze' ? t("Анализируем партию…", "Партияны талдап жатырмыз…", "Analyzing game…") : t("Анализировать партию", "Партияны талдау", "Analyze game")}
             </button>
             <button type="button" className="secondary" disabled={!game || !ply || !!busy || expired} onClick={explain}>
               {busy === 'explain' && <LoaderCircle className="spin" size={15}/>}
-              {busy === 'explain' ? 'Готовим объяснение…' : 'Объяснить выбранный ход'}
+              {busy === 'explain' ? t("Готовим объяснение…", "Түсіндірмені дайындап жатырмыз…", "Preparing explanation…") : t("Объяснить выбранный ход", "Таңдалған жүрісті түсіндіру", "Explain selected move")}
             </button>
           </div>}
-          {game && ply === 0 && <p className="hint">Выберите ход, чтобы получить объяснение.</p>}
+          {game && ply === 0 && <p className="hint">{t("Выберите ход, чтобы получить объяснение.", "Түсіндірме алу үшін жүрісті таңдаңыз.", "Select a move to see its explanation.")}</p>}
           {demo && ply > 0 && <div className="result">
-            <div className="result-label">ДЕМОНСТРАЦИОННЫЙ РАЗБОР</div>
-            <p>{demoNotes[ply]}</p>
-            {visible && <Narration key={ply} text={demoNotes[ply]}/>}
+            <div className="result-label">{t("ДЕМОНСТРАЦИОННЫЙ РАЗБОР", "ДЕМОНСТРАЦИЯЛЫҚ ТАЛДАУ", "DEMO ANALYSIS")}</div>
+            <p>{demoNotes[language][ply]}</p>
+            {visible && <Narration key={ply} text={demoNotes[language][ply]} textLanguage={language}/>}
           </div>}
           {explanation && <div className="result" aria-live="polite">
-            <div className="result-label">{explanation.llm_used ? 'ОБЪЯСНЕНИЕ ИИ' : 'ОБЪЯСНЕНИЕ ПО ДАННЫМ ДВИЖКА'}</div>
+            <div className="result-label">{explanation.llm_used ? t("ОБЪЯСНЕНИЕ ИИ", "ЖИ ТҮСІНДІРМЕСІ", "AI EXPLANATION") : t("ОБЪЯСНЕНИЕ ПО ДАННЫМ ДВИЖКА", "ҚОЗҒАЛТҚЫШ ДЕРЕКТЕРІНЕ НЕГІЗДЕЛГЕН ТҮСІНДІРМЕ", "ENGINE-BASED EXPLANATION")}</div>
+            {language !== 'ru' && <p className="hint">{t('Текст объяснения использует язык сервера.', 'Серверден келген түсіндірме сол тілде көрсетіледі.', 'This explanation uses the server’s configured language.')}</p>}
             <p className="coach-text">{explanation.explanation}</p>
             {visible && <Narration key={explanation.ply} text={explanation.explanation}/>}
             {!explanation.llm_used && explanation.error && <details className="fallback-note">
-              <summary>Почему показан шаблон?</summary><p>{explanation.error}</p>
+              <summary>{t("Почему показан шаблон?", "Неге дайын үлгі көрсетілді?", "Why is a template shown?")}</summary><p>{explanation.error}</p>
             </details>}
           </div>}
         </section>
         <div className="variation-slot" ref={setVariationSlot}/>
         {game && review && <EvaluationTimeline game={game} review={review} ply={ply} disabled={busy === 'upload'} onSelect={select}/>}
-        {game && review && <section className="history-card review-critical critical" aria-label="Критические моменты">
+        {game && review && <section className="history-card review-critical critical" aria-label={t("Критические моменты", "Шешуші сәттер", "Critical moments")}>
           <div className="section-title">
-            <h3>Критические моменты</h3>
-            <button type="button" className="secondary" onClick={() => downloadReview(game, review, explanation)}>Скачать разбор</button>
+            <h3>{t("Критические моменты", "Шешуші сәттер", "Critical moments")}</h3>
+            <button type="button" className="secondary" onClick={() => downloadReview(game, review, explanation, language)}>{t("Скачать разбор", "Талдауды жүктеп алу", "Download analysis")}</button>
           </div>
           <div>{review.critical_moments.length ? review.critical_moments.map(p => {
             const critical = game.moves.find(m => m.ply === p)
             return <button type="button" key={p} disabled={busy === 'upload'} className="secondary" onClick={() => select(p)}>
-              {critical ? `${critical.move_number}${critical.color === 'white' ? '.' : '…'} ${critical.san}` : `Полуход ${p}`}
+              {critical ? `${critical.move_number}${critical.color === 'white' ? '.' : '…'} ${critical.san}` : t(`Полуход ${p}`, `Жарты жүріс ${p}`, `Half-move ${p}`)}
             </button>
-          }) : <p>Ошибок и грубых ошибок не найдено.</p>}</div>
+          }) : <p>{t("Ошибок и грубых ошибок не найдено.", "Қате немесе өрескел қате табылмады.", "No mistakes or blunders found.")}</p>}</div>
         </section>}
         {visible && game && <details className="history-card review-voice">
-          <summary>Спросить о ходе голосом или текстом</summary>
+          <summary>{t("Спросить о ходе голосом или текстом", "Жүріс туралы дауыспен немесе мәтінмен сұрау", "Ask about a move by voice or text")}</summary>
           <VoiceCoach key={`voice-${game.game_id}-${ply}`} game={game} ply={ply} review={review} explanation={explanation}
             onSelect={select} onVariation={variation => {
               setHypothetical({ ...variation })

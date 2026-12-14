@@ -27,6 +27,8 @@ globalThis.fetch = async () => { throw new TypeError('Network unavailable') }
 await assert.rejects(() => api.health(), e => e instanceof ApiError && e.status === 0)
 assert.equal(formatEvaluation({ cp: 125, mate: null }), '+1.25')
 assert.equal(formatEvaluation({ cp: -100, mate: null }), '-1.00')
+assert.equal(formatEvaluation({ cp: -10000, mate: -2 }, 'kk'), 'Қаралар: 2 жүрісте мат')
+assert.equal(formatEvaluation({ cp: 10000, mate: 2 }, 'en'), 'White: mate in 2')
 assert.ok(formatEvaluation({ cp: -10000, mate: -2 }).endsWith('2'))
 assert.equal(formatEvaluation({ cp: 10000, mate: 0 }), '\u041c\u0430\u0442')
 console.log('PASS: upload, analysis, explanation fallback, 404/422/503/network, evaluation formatting')
