@@ -104,7 +104,7 @@ and use **До хода** and **После хода** to compare positions. With
 the board, use the arrow keys to move through the game. After requesting an explanation,
 click a move in an engine line to see the resulting position.
 
-In **Спросить о ходе**, type a supported command or dictate it in a browser that provides
+Open **Спросить о ходе голосом или текстом** to type a supported command or dictate it in a browser that provides
 speech recognition and grants microphone access. Review the transcription before submitting.
 Examples include **ход 2 чёрных**, **следующая ошибка**, and **что если Nc3?**. The last
 example checks a legal alternative from before the selected move using the existing
@@ -112,7 +112,7 @@ Stockfish-backed review API. **Проверить свою оценку пози
 attacks, defenses, or occupancy using the position before the move.
 
 After analysis, click a bar in **Оценка партии** to jump to that move. When the coach returns
-a reply, click its moves under the board. A hypothetical answer has a **Показать вариант на доске**
+a reply, click its moves in **Варианты** below the explanation. A hypothetical answer has a **Показать вариант на доске**
 button. Return to the recorded position with **После хода**. If the backend restarts during
 review, **Восстановить партию** resubmits the original PGN and keeps the selected move.
 
@@ -124,6 +124,21 @@ On the practice board, **Загрузить позицию по FEN** sets the s
 play and undo. The promotion menu offers all four legal pieces. Use **Разыграть эту
 позицию** to try the board you are viewing in a review, or **Перенести партию в
 разбор PGN** to copy practice moves to the review form.
+
+### Review layout and evaluation bar
+
+After opening a game, the upload form collapses to the player names and
+**Загрузить другую партию**. On desktop, the board stays in view while the analysis
+column scrolls with the page. The board uses the viewport height to leave room for
+its controls. The analysis column starts with the verdict, explanation, and
+clickable variations. Open the voice coach or position check as needed.
+
+After analysis, the bar shows the displayed position's Stockfish evaluation. Use
+**До хода** and **После хода** to compare scores. The bar is beside the board on desktop
+and directly below it on phones. Its visible label uses one decimal for pawn scores
+and `M1`, `M2`, and so on for mate. Flip changes which end shows White while the score
+stays from White's point of view. During a variation preview the rail is empty because
+the API does not score each replayed step.
 
 ### Voice and board arrows
 
@@ -150,6 +165,7 @@ npm.cmd ci
 npm.cmd run build
 node --experimental-strip-types scripts/test-coach-commands.mjs
 node --experimental-strip-types scripts/test-speech.mjs
+node --experimental-strip-types scripts/test-evaluation.mjs
 ```
 
 With the frontend and the Stockfish-backed API running, set the browser executable and run
@@ -195,7 +211,7 @@ Then open http://localhost:7860. Without Docker, the same one-server mode works 
 | Document | Contents |
 | --- | --- |
 | [PLAN.md](PLAN.md) | Status at v1.0 and what is not done |
-| [DECISIONS.md](DECISIONS.md) | Technical choices and trade-offs (D1–D14) |
+| [DECISIONS.md](DECISIONS.md) | Technical choices and trade-offs |
 | [backend/API.md](backend/API.md) | API contract maintained with the backend |
 | [CLAUDE.md](CLAUDE.md) | Instructions for coding agents (also used as AGENTS.md) |
 | [agent-logs/](agent-logs/) | Key agent sessions |
