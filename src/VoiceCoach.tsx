@@ -1,7 +1,7 @@
 import type { ReviewVariation } from './ReviewBoard'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Mic, MicOff } from 'lucide-react'
-import { api, apiErrorMessage, formatEvaluation, type Explanation, type Game, type Review } from './api'
+import { api, coachLanguage, apiErrorMessage, formatEvaluation, type Explanation, type Game, type Review } from './api'
 import { coachAction } from './coachCommands'
 import { demoGame, demoNotes } from './demo'
 import { Narration } from './Narration'
@@ -92,7 +92,7 @@ export function VoiceCoach({ game, ply, review, explanation, onSelect, onVariati
         }
         const scenario = await api.upload(action.pgn, controller.signal)
         if (request !== generation.current) return
-        const result = await api.explain(scenario.game_id, 1, controller.signal)
+        const result = await api.explain(scenario.game_id, 1, coachLanguage(language), controller.signal)
         if (request !== generation.current) return
         const reply = result.facts.reply_line?.moves_san ?? []
         setVariation({ ...alternative, moves: [action.san, ...reply], evaluation: result.facts.eval_after })
@@ -107,7 +107,7 @@ export function VoiceCoach({ game, ply, review, explanation, onSelect, onVariati
       }
       const best = review?.moves.find(move => move.ply === ply)?.best_move_san
       if (action.kind === 'best' && best) { setAnswer(t(`Лучший ход по анализу Stockfish: ${best}.`, `Stockfish ұсынған үздік жүріс: ${best}.`, `Stockfish best move: ${best}.`)); return }
-      const data = explanation ?? await api.explain(game.game_id, ply, controller.signal)
+      const data = explanation ?? await api.explain(game.game_id, ply, coachLanguage(language), controller.signal)
       if (request !== generation.current) return
       if (action.kind === 'explain') setAnswer(data.explanation)
       else {

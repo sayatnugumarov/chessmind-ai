@@ -11,7 +11,7 @@ import { demoGame, demoNotes } from './demo'
 import { useEffect, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { LoaderCircle } from 'lucide-react'
-import { api, ApiError, apiErrorMessage, classificationLabel, formatEvaluation, type Game, type Review, type Explanation, type EngineFacts } from './api'
+import { api, ApiError, apiErrorMessage, classificationLabel, coachLanguage, formatEvaluation, type Game, type Review, type Explanation, type EngineFacts } from './api'
 import { useLanguage } from './locale'
 
 
@@ -27,7 +27,7 @@ export default function GameReview({ visible, pgn, onPgnChange, importOpen, onIm
   const [variationSlot, setVariationSlot] = useState<HTMLDivElement | null>(null)
   const [game, setGame] = useState<Game | null>(null)
   const [review, setReview] = useState<Review | null>(null)
-  const [explanation, setExplanation] = useState<Explanation | null>(null)
+  const [explanation, setExplanation] = useState<(Explanation & { language: string }) | null>(null)
   const [lines, setLines] = useState<{ gameId: string; ply: number; facts: EngineFacts } | null>(null)
   const [hypothetical, setHypothetical] = useState<ReviewVariation | null>(null)
   const [ply, setPly] = useState(0)
@@ -114,7 +114,8 @@ export default function GameReview({ visible, pgn, onPgnChange, importOpen, onIm
     if (!game || !ply || expired) return
     const { id, signal } = startRequest()
     setBusy('explain'); setError(null); setExplanation(null)
-    try { const result = await api.explain(game.game_id, ply, signal); if (id === generation.current) setExplanation(result) }
+    const requested = coachLanguage(language)
+    try { const result = await api.explain(game.game_id, ply, requested, signal); if (id === generation.current) setExplanation({ ...result, language: requested }) }
     catch (e) { if (id === generation.current) fail(e, true) }
     finally { if (id === generation.current) { activeRequest.current = null; setBusy(null) } }
   }
@@ -145,6 +146,9 @@ export default function GameReview({ visible, pgn, onPgnChange, importOpen, onIm
   // Prefer the already-loaded lines: the explanation carries the same facts (one server cache) but as a
   // new object, and a new object would make the board reset an open variation preview.
   const facts = loadedLines ?? explanation?.facts ?? null
+  // After switching the interface language, an explanation written in the other one is hidden;
+  // "Explain" fetches the new one, and switching back shows the old one again.
+  const written = explanation?.language === coachLanguage(language) ? explanation : null
   const players = game && `${game.headers.White || t("Белые", "Ақтар", "White")} — ${game.headers.Black || t("Чёрные", "Қаралар", "Black")}`
 
   function openImporter() {
@@ -214,13 +218,13 @@ export default function GameReview({ visible, pgn, onPgnChange, importOpen, onIm
             <p>{demoNotes[language][ply]}</p>
             {visible && <Narration key={ply} text={demoNotes[language][ply]} textLanguage={language}/>}
           </div>}
-          {explanation && <div className="result" aria-live="polite">
-            <div className="result-label">{explanation.llm_used ? t("ОБЪЯСНЕНИЕ ИИ", "ЖИ ТҮСІНДІРМЕСІ", "AI EXPLANATION") : t("ОБЪЯСНЕНИЕ ПО ДАННЫМ ДВИЖКА", "ҚОЗҒАЛТҚЫШ ДЕРЕКТЕРІНЕ НЕГІЗДЕЛГЕН ТҮСІНДІРМЕ", "ENGINE-BASED EXPLANATION")}</div>
-            {language !== 'ru' && <p className="hint">{t('Текст объяснения использует язык сервера.', 'Серверден келген түсіндірме сол тілде көрсетіледі.', 'This explanation uses the server’s configured language.')}</p>}
-            <p className="coach-text">{explanation.explanation}</p>
-            {visible && <Narration key={explanation.ply} text={explanation.explanation}/>}
-            {!explanation.llm_used && explanation.error && <details className="fallback-note">
-              <summary>{t("Почему показан шаблон?", "Неге дайын үлгі көрсетілді?", "Why is a template shown?")}</summary><p>{explanation.error}</p>
+          {written && <div className="result" aria-live="polite">
+            <div className="result-label">{written.llm_used ? t("ОБЪЯСНЕНИЕ ИИ", "ЖИ ТҮСІНДІРМЕСІ", "AI EXPLANATION") : t("ОБЪЯСНЕНИЕ ПО ДАННЫМ ДВИЖКА", "ҚОЗҒАЛТҚЫШ ДЕРЕКТЕРІНЕ НЕГІЗДЕЛГЕН ТҮСІНДІРМЕ", "ENGINE-BASED EXPLANATION")}</div>
+            {language === 'kk' && <p className="hint">Түсіндірме орыс тілінде беріледі.</p>}
+            <p className="coach-text">{written.explanation}</p>
+            {visible && <Narration key={written.ply} text={written.explanation}/>}
+            {!written.llm_used && written.error && <details className="fallback-note">
+              <summary>{t("Почему показан шаблон?", "Неге дайын үлгі көрсетілді?", "Why is a template shown?")}</summary><p>{written.error}</p>
             </details>}
           </div>}
         </section>
@@ -229,7 +233,7 @@ export default function GameReview({ visible, pgn, onPgnChange, importOpen, onIm
         {game && review && <section className="history-card review-critical critical" aria-label={t("Критические моменты", "Шешуші сәттер", "Critical moments")}>
           <div className="section-title">
             <h3>{t("Критические моменты", "Шешуші сәттер", "Critical moments")}</h3>
-            <button type="button" className="secondary" onClick={() => downloadReview(game, review, explanation, language)}>{t("Скачать разбор", "Талдауды жүктеп алу", "Download analysis")}</button>
+            <button type="button" className="secondary" onClick={() => downloadReview(game, review, written, language)}>{t("Скачать разбор", "Талдауды жүктеп алу", "Download analysis")}</button>
           </div>
           <div>{review.critical_moments.length ? review.critical_moments.map(p => {
             const critical = game.moves.find(m => m.ply === p)
@@ -240,7 +244,7 @@ export default function GameReview({ visible, pgn, onPgnChange, importOpen, onIm
         </section>}
         {visible && game && <details className="history-card review-voice">
           <summary>{t("Спросить о ходе голосом или текстом", "Жүріс туралы дауыспен немесе мәтінмен сұрау", "Ask about a move by voice or text")}</summary>
-          <VoiceCoach key={`voice-${game.game_id}-${ply}`} game={game} ply={ply} review={review} explanation={explanation}
+          <VoiceCoach key={`voice-${game.game_id}-${ply}`} game={game} ply={ply} review={review} explanation={written}
             onSelect={select} onVariation={variation => {
               setHypothetical({ ...variation })
               document.getElementById('review-board')?.scrollIntoView({ block: 'nearest' })
