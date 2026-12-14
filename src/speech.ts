@@ -19,6 +19,7 @@ const english = {
 const san = String.raw`(?:O-O(?:-O)?|Kx?[a-h][1-8]|[QRBN](?:[a-h][1-8]|[a-h]|[1-8])?x?[a-h][1-8]|(?:[a-h]x)?[a-h](?:[18]=[QRBN]|[1-8]))[+#]?`
 const token = new RegExp(String.raw`(?<![\p{L}\p{N}_/])(?:[a-h][1-8][a-h][1-8]|${san})(?![\p{L}\p{N}_/+=#])`, 'gu')
 const leadingMove = new RegExp(String.raw`^\s*${san}(?![\p{L}\p{N}_])`, 'u')
+const spokenMateFollows = /^[\s,—–-]+(?:и\s+)?(?:(?:поставил(?:а|и)?|ставит|поставить|это)\s+)?мат(?![\p{L}\p{N}_])/iu
 const stripMarkdown = (text: string) => text.replace(/[*\x60]/g, '')
 
 export function toSpeech(text: string, lang: string): string {
@@ -27,11 +28,15 @@ export function toSpeech(text: string, lang: string): string {
   const rank = (digit: string) => wording.ranks[Number(digit) - 1]
   const square = (value: string) => [file(value[0]), rank(value[1])].join(' ')
 
-  return stripMarkdown(text).replace(token, notation => {
+  return stripMarkdown(text).replace(token, (notation: string, offset: number, plainText: string) => {
     if (/^[a-h][1-8][a-h][1-8]$/.test(notation)) {
       return square(notation.slice(0, 2)) + ' — ' + square(notation.slice(2))
     }
-    const suffix = notation.endsWith('#') ? wording.mate : notation.endsWith('+') ? wording.check : ''
+    const explicitMate = notation.endsWith('#') && wording === russian &&
+      spokenMateFollows.test(plainText.slice(offset + notation.length))
+    let suffix = ''
+    if (notation.endsWith('#') && !explicitMate) suffix = wording.mate
+    if (notation.endsWith('+')) suffix = wording.check
     const clean = notation.replace(/[+#]$/, '')
     if (clean === 'O-O' || clean === 'O-O-O') {
       return (clean === 'O-O' ? wording.short : wording.long) + (suffix ? ', ' + suffix : '')
