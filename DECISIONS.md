@@ -237,3 +237,12 @@ to 44 px, hides the arrow-key hint on touch screens and limits the board to the
 screen height when the phone is held sideways. Moves are listed below the board,
 so picking one scrolls the board back into view. A separate phone interface was
 not worth a second layout to maintain. `scripts/check-mobile.mjs` guards this.
+
+## D25 — Coach explanations in English (2026-12-15)
+
+`/api/explain` takes an optional `language` (`ru` or `en`) and caches per move and
+language; the interface sends its own language and hides an explanation written in
+the other one. Kazakh was left out: there is no checked template or model quality
+test for it, and many browsers have no Kazakh voice, so the Kazakh interface gets
+Russian explanations. The AI evaluation was run on Russian answers only; its numbers
+do not describe English quality. Voice commands are still Russian only.
