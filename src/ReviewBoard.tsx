@@ -100,9 +100,13 @@ export function ReviewBoard({ game, move, reviewed, initialEvaluation, ply, fact
   const positionEvaluation = move
     ? (before ? reviewed?.eval_before ?? facts?.eval_before : reviewed?.eval_after ?? facts?.eval_after)
     : initialEvaluation
-  // While previewing a line show that line's engine score; for a hypothetical move without one,
-  // keep the current position's score instead of an empty bar.
-  const displayedEvaluation = preview ? preview.evaluation ?? positionEvaluation : positionEvaluation
+  // While previewing a line: a finished position (mate, draw) is scored from the board itself, otherwise
+  // the line's engine score is shown. Without a score (e.g. a hypothetical move still being analysed) the
+  // bar stays empty rather than showing the previous position's score, which would be misleading.
+  const finished: Evaluation | undefined = board.isCheckmate()
+    ? { cp: board.turn() === 'w' ? -10000 : 10000, mate: 0 }
+    : board.isDraw() ? { cp: 0, mate: null } : undefined
+  const displayedEvaluation = preview ? finished ?? preview.evaluation : positionEvaluation
 
   function visibleArrow(): BoardArrow | null {
     if (!showArrows) return null
