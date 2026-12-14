@@ -68,6 +68,9 @@ Errors: 404 unknown game, 422 ply out of range, 503 engine missing.
 
 ### `POST /api/explain` — coach explanation of one move
 Request: `{ "game_id": "3f9c1a2b7d4e", "ply": 9 }`. Runs the analysis first if needed.
+Optional `"language": "ru" | "en"` (added Dec 15) sets the language of `explanation`; without it the
+server's `COACH_LANGUAGE` is used. Explanations are cached per move and language, and each new one
+counts towards the hourly limit. Any other value is a 422. `facts` are the same in every language.
 ```json
 {
   "game_id": "3f9c1a2b7d4e",
