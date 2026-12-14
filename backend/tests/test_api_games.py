@@ -59,3 +59,11 @@ def test_analyze_without_engine_returns_503():
         gid = no_engine.post("/api/games", json={"pgn": "1. e4"}).json()["game_id"]
         r = no_engine.post(f"/api/games/{gid}/analyze")
         assert r.status_code == 503
+
+
+def test_oldest_games_are_dropped_beyond_the_limit():
+    small = TestClient(create_app(engine=FakeEngine(), llm=None, max_games=2))
+    ids = [small.post("/api/games", json={"pgn": "1. e4"}).json()["game_id"] for _ in range(3)]
+    assert small.get(f"/api/games/{ids[0]}").status_code == 404  # oldest dropped -> frontend re-uploads
+    assert small.get(f"/api/games/{ids[1]}").status_code == 200
+    assert small.get(f"/api/games/{ids[2]}").status_code == 200

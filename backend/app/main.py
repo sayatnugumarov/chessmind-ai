@@ -5,9 +5,11 @@ import os
 import uuid
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from . import schemas
 from .analysis import EngineLike, analyse_game, critical_moments
@@ -16,6 +18,7 @@ from .coach.llm import LLM, get_llm
 from .config import settings
 from .engine import Engine
 from .pgn import ParsedGame, PGNError, parse_pgn
+from .ratelimit import RateLimiter, client_key
 
 log = logging.getLogger("chessmind")
 
@@ -34,6 +37,9 @@ def create_app(
     engine: EngineLike | None = None,
     llm: "LLM | None | object" = _DEFAULT,
     language: str | None = None,
+    static_dir: str | None = None,
+    explain_limit: int | None = None,
+    max_games: int | None = None,
 ) -> FastAPI:
     """Pass `engine`/`llm` in tests; otherwise real Stockfish and the configured LLM are used."""
 
@@ -53,7 +59,11 @@ def create_app(
     app.state.engine = engine
     app.state.llm = get_llm() if llm is _DEFAULT else llm
     app.state.language = language or settings.coach_language
+    app.state.explain_limiter = RateLimiter(
+        settings.explain_limit_per_hour if explain_limit is None else explain_limit
+    )
     app.state.games: dict[str, GameRecord] = {}  # in-memory; lost on restart (fine for MVP)
+    app.state.max_games = settings.max_games if max_games is None else max_games
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -76,7 +86,10 @@ def create_app(
         except PGNError as e:
             raise HTTPException(status_code=422, detail=str(e))
         game_id = uuid.uuid4().hex[:12]
-        request.app.state.games[game_id] = GameRecord(parsed=parsed)
+        games = request.app.state.games
+        games[game_id] = GameRecord(parsed=parsed)
+        while len(games) > request.app.state.max_games:  # dicts keep insertion order: drop the oldest
+            games.pop(next(iter(games)))
         return _game_out(game_id, parsed)
 
     @app.get("/api/games/{game_id}", response_model=schemas.Game)
@@ -100,7 +113,12 @@ def create_app(
         if body.ply > len(record.parsed.moves):
             raise HTTPException(status_code=422, detail=f"ply must be 1..{len(record.parsed.moves)}")
         if body.ply in record.explanations:
-            return record.explanations[body.ply]
+            return record.explanations[body.ply]  # cached: free, not counted
+        if not request.app.state.explain_limiter.allow(client_key(request, settings.trust_proxy)):
+            raise HTTPException(
+                status_code=429,
+                detail="Слишком много объяснений за час. Попробуйте позже или разверните приложение локально.",
+            )
 
         analysis = _ensure_analysis(request, record, settings.engine_time_limit)[body.ply - 1]
         move = record.parsed.moves[body.ply - 1]
@@ -112,6 +130,13 @@ def create_app(
         if llm_used:  # only cache real answers, so a later retry can succeed
             record.explanations[body.ply] = result
         return result
+
+    # Serve the built frontend last, so every /api route above wins over it.
+    site = static_dir if static_dir is not None else settings.frontend_dist
+    if site and (Path(site) / "index.html").is_file():
+        app.mount("/", StaticFiles(directory=site, html=True), name="site")
+    elif site:
+        log.warning("FRONTEND_DIST=%s has no index.html; serving the API only.", site)
 
     return app
 

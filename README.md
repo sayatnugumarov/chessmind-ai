@@ -179,6 +179,33 @@ node scripts/check-browser.mjs
 The browser check uses the real engine. It simulates a stale game ID and stubs the browser's
 speech APIs to verify the controls and state transitions.
 
+## Online version (optional)
+
+The course only requires the local setup above. For a link that works without installing anything,
+the same app runs as **one Docker container**: FastAPI serves the API *and* the built website, with
+Stockfish installed inside (`Dockerfile`).
+
+**Hugging Face Spaces (free, 2 CPUs):**
+1. Create a free account at huggingface.co → **New Space** → SDK **Docker** → *Blank*.
+2. Upload the two files from [`deploy/huggingface/`](deploy/huggingface/) (`README.md`, `Dockerfile`).
+   They build the `main` branch of this repository from GitHub.
+3. Space → **Settings → Variables and secrets** → *New secret*: `LLM_API_KEY` = your Groq key.
+   Never put the key in a file.
+4. Wait for the build (a few minutes); the site opens at `https://<user>-<space>.hf.space`.
+5. After new commits on `main`: **Settings → Factory rebuild**.
+
+Public defaults (change them as Space variables): `EXPLAIN_LIMIT_PER_HOUR=20` new AI explanations per
+visitor per hour (cached ones are free), `MAX_GAMES=200` games kept in memory, `TRUST_PROXY=true`.
+A free Space sleeps after a period without visitors; the first visit then takes about a minute.
+
+**Any machine with Docker:**
+```powershell
+docker build -t chessmind .
+docker run -p 7860:7860 -e LLM_API_KEY=your_key chessmind
+```
+Then open http://localhost:7860. Without Docker, the same one-server mode works locally: run
+`npm run build`, set `FRONTEND_DIST=../dist` in `backend/.env`, start the backend and open http://localhost:8000.
+
 ## Documentation
 
 | Document | Contents |

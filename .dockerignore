@@ -1,0 +1,13 @@
+# Never send secrets or local environments into the Docker build.
+**/.env
+**/.env.*
+!backend/.env.example
+backend/.venv
+**/__pycache__
+**/.pytest_cache
+node_modules
+dist
+.vite
+.git
+.claude
+eval/results
