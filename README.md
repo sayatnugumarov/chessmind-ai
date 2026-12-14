@@ -179,6 +179,13 @@ node scripts/check-browser.mjs
 The browser check uses the real engine. It simulates a stale game ID and stubs the browser's
 speech APIs to verify the controls and state transitions.
 
+To check that the board is never cut off (laptop, desktop, tablet and phone sizes; needs only Vite,
+it uses the offline demo):
+
+```powershell
+node scripts/check-board-fit.mjs
+```
+
 ## Online version (optional)
 
 The course only requires the local setup above. For a link that works without installing anything,

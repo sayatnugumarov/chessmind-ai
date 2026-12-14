@@ -13,3 +13,18 @@
 .evaluation-label { font-size: .69rem; display: block; margin: 4px 0 0; }
 .evaluation-critical { position: absolute; inset: auto 0 0; font-size: .4rem; color: #854734; }
 .evaluation-selected { margin-bottom: 0; font-weight: 650; }
+
+/* Long games (e.g. 88 half-moves): the chart must stay inside its card and show the whole game.
+   Before, each bar had a 38px minimum and the card grew with its content, so a long game made the
+   whole page ~4400px wide and pushed the board off screen. Now the card is limited to the panel,
+   bars shrink to fit (min 3px), labels hide when a bar gets narrow (the selected move is still
+   named below the chart), and only extremely long games scroll inside the card. */
+.evaluation-timeline { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.evaluation-track { min-width: 0; max-width: 100%; gap: 1px; }
+.evaluation-step { flex: 1 1 0; min-width: 3px; container-type: inline-size; padding-inline: 0; overflow: hidden; }
+/* Outline by inset shadow instead of a border, so 88+ bars fit narrow cards (a border adds width). */
+.evaluation-step { border: 0; }
+.evaluation-step:hover, .evaluation-step[aria-pressed=true] { box-shadow: inset 0 0 0 1px #778f69; }
+@container (max-width: 26px) {
+  .evaluation-label { visibility: hidden; }
+}

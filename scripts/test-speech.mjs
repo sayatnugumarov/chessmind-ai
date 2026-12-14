@@ -3,6 +3,9 @@ import { speechSentences, toSpeech } from '../src/speech.ts'
 
 const ru = text => toSpeech(text, 'ru-RU')
 assert.equal(ru('Qh4#'), 'ферзь аш четыре, мат')
+assert.equal(ru('**Qh4#** и поставили мат.'), 'ферзь аш четыре и поставили мат.')
+assert.equal(ru('Qh4#. Мат завершил партию.'), 'ферзь аш четыре, мат. Мат завершил партию.')
+assert.equal(ru('Qh4# и материал уже не важен.'), 'ферзь аш четыре, мат и материал уже не важен.')
 assert.equal(ru('Nxf7'), 'конь берёт эф семь')
 assert.equal(ru('e4'), 'е четыре')
 assert.equal(ru('g2→g4'), 'гэ два — гэ четыре')

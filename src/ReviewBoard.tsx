@@ -43,7 +43,7 @@ function ArrowOverlay({ arrow, flipped }: { arrow: BoardArrow; flipped: boolean 
   return <svg className={`board-arrow board-arrow--${arrow.kind}`} viewBox="0 0 8 8" aria-hidden="true"
     data-kind={arrow.kind} data-from={from} data-to={to}>
     <defs>
-      <marker id={head} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="0.52" markerHeight="0.52" markerUnits="userSpaceOnUse" orient="auto">
+      <marker id={head} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="0.66" markerHeight="0.66" markerUnits="userSpaceOnUse" orient="auto">
         <path d="M 0 0 L 10 5 L 0 10 L 2 5 Z" fill="currentColor"/>
       </marker>
     </defs>
