@@ -83,6 +83,13 @@ class ExplainRequest(BaseModel):
     ply: int = Field(..., ge=1)
 
 
+class LinesRequest(BaseModel):
+    """Engine lines for one move, without the AI explanation (fast, no LLM call)."""
+
+    game_id: str
+    ply: int = Field(..., ge=1)
+
+
 class EngineLine(BaseModel):
     eval: Evaluation
     moves_san: list[str]

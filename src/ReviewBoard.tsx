@@ -2,15 +2,16 @@ import { useId, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Chess, type Square } from 'chess.js'
 import { ArrowDownUp, ChevronLeft, ChevronRight } from 'lucide-react'
-import { formatEvaluation, type Evaluation, type Explanation, type Game, type GameMove, type ReviewedMove } from './api'
+import { formatEvaluation, type Evaluation, type EngineFacts, type Game, type GameMove, type ReviewedMove } from './api'
 import { EvaluationBar } from './EvaluationBar'
 import './review-board.css'
 
 const glyphs: Record<string, string> = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }
 const names: Record<string, string> = { k: 'король', q: 'ферзь', r: 'ладья', b: 'слон', n: 'конь', p: 'пешка' }
 
-export type ReviewVariation = { fen: string; moves: string[]; label: string }
-type Preview = { line: string; index: number; fen: string; uci: string; san: string }
+// `evaluation`: the engine's score for the whole line (shown on the bar while previewing it).
+export type ReviewVariation = { fen: string; moves: string[]; label: string; evaluation?: Evaluation }
+type Preview = { line: string; index: number; fen: string; uci: string; san: string; evaluation?: Evaluation }
 
 function replay(line: ReviewVariation): Preview[] {
   const board = new Chess(line.fen)
@@ -18,7 +19,7 @@ function replay(line: ReviewVariation): Preview[] {
   for (const san of line.moves) {
     try {
       const move = board.move(san)
-      steps.push({ line: line.label, index: steps.length, fen: board.fen(), uci: move.from + move.to, san: move.san })
+      steps.push({ line: line.label, index: steps.length, fen: board.fen(), uci: move.from + move.to, san: move.san, evaluation: line.evaluation })
     } catch { break }
   }
   return steps
@@ -59,7 +60,7 @@ interface Props {
   reviewed?: ReviewedMove
   initialEvaluation?: Evaluation
   ply: number
-  explanation: Explanation | null
+  facts: EngineFacts | null
   disabled: boolean
   flipped: boolean
   onPractice: (fen: string) => void
@@ -67,26 +68,25 @@ interface Props {
   onSelect: (ply: number) => void
 }
 
-export function ReviewBoard({ game, move, reviewed, initialEvaluation, ply, explanation, hypothetical, variationSlot, disabled, flipped, onFlip, onSelect, onPractice }: Props) {
+export function ReviewBoard({ game, move, reviewed, initialEvaluation, ply, facts, hypothetical, variationSlot, disabled, flipped, onFlip, onSelect, onPractice }: Props) {
   const [showArrows, setShowArrows] = useState(() => {
     try { return localStorage.getItem(arrowPreference) !== 'off' } catch { return true }
   })
   const [before, setBefore] = useState(false)
   const [preview, setPreview] = useState<Preview | null>(null)
-  const [context, setContext] = useState({ move, explanation, hypothetical })
-  if (context.move !== move || context.explanation !== explanation || context.hypothetical !== hypothetical) {
-    setContext({ move, explanation, hypothetical })
+  const [context, setContext] = useState({ move, facts, hypothetical })
+  if (context.move !== move || context.facts !== facts || context.hypothetical !== hypothetical) {
+    setContext({ move, facts, hypothetical })
     if (context.move !== move) setBefore(false)
     setPreview(hypothetical && context.hypothetical !== hypothetical ? replay(hypothetical)[0] ?? null : null)
   }
-  const facts = explanation?.facts
   const lines: ReviewVariation[] = []
   if (facts && move) {
     facts.best_lines.forEach((line, index) => lines.push({
-      fen: move.fen_before, moves: line.moves_san, label: `Вариант ${index + 1} · ${formatEvaluation(line.eval)}`
+      fen: move.fen_before, moves: line.moves_san, label: `Вариант ${index + 1} · ${formatEvaluation(line.eval)}`, evaluation: line.eval
     }))
     if (facts.reply_line) lines.push({
-      fen: move.fen_after, moves: facts.reply_line.moves_san, label: 'Ответ на сыгранный ход'
+      fen: move.fen_after, moves: facts.reply_line.moves_san, label: 'Ответ на сыгранный ход', evaluation: facts.reply_line.eval
     })
   }
   if (hypothetical) lines.push(hypothetical)
@@ -100,7 +100,13 @@ export function ReviewBoard({ game, move, reviewed, initialEvaluation, ply, expl
   const positionEvaluation = move
     ? (before ? reviewed?.eval_before ?? facts?.eval_before : reviewed?.eval_after ?? facts?.eval_after)
     : initialEvaluation
-  const displayedEvaluation = preview ? undefined : positionEvaluation
+  // While previewing a line: a finished position (mate, draw) is scored from the board itself, otherwise
+  // the line's engine score is shown. Without a score (e.g. a hypothetical move still being analysed) the
+  // bar stays empty rather than showing the previous position's score, which would be misleading.
+  const finished: Evaluation | undefined = board.isCheckmate()
+    ? { cp: board.turn() === 'w' ? -10000 : 10000, mate: 0 }
+    : board.isDraw() ? { cp: 0, mate: null } : undefined
+  const displayedEvaluation = preview ? finished ?? preview.evaluation : positionEvaluation
 
   function visibleArrow(): BoardArrow | null {
     if (!showArrows) return null

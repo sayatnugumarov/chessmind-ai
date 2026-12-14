@@ -58,6 +58,14 @@ Results are cached, so repeated calls are instant.
 ```
 `critical_moments` = plies classified mistake/blunder, blunders first, worst first.
 
+### `POST /api/lines` — engine variations for one move (no AI)
+Request: `{ "game_id": "3f9c1a2b7d4e", "ply": 3 }`. Response: the same object as `facts` in `/api/explain`
+(`best_lines`, `reply_line`, `eval_before`, `eval_after`, `classification`, `cp_loss`, `mate`, ...).
+No LLM call and no per-visitor limit, so the frontend can load it whenever a move is selected; it takes
+about 1 s the first time (deeper Stockfish search) and is cached per ply. `/api/explain` reuses the same
+cached facts, so the variations on the board and the lines the AI explains are always identical.
+Errors: 404 unknown game, 422 ply out of range, 503 engine missing.
+
 ### `POST /api/explain` — coach explanation of one move
 Request: `{ "game_id": "3f9c1a2b7d4e", "ply": 9 }`. Runs the analysis first if needed.
 ```json
