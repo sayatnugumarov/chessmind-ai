@@ -229,3 +229,11 @@ Keep stable variation IDs so changing the displayed label preserves the open lin
 Local hints, demo text and report labels use the selected language. Live
 explanations use the server's configured language and command recognition uses
 Russian.
+
+## D24 — Phone layout (2026-12-15)
+
+Phones keep the same one-column page; `src/mobile.css` only enlarges tap targets
+to 44 px, hides the arrow-key hint on touch screens and limits the board to the
+screen height when the phone is held sideways. Moves are listed below the board,
+so picking one scrolls the board back into view. A separate phone interface was
+not worth a second layout to maintain. `scripts/check-mobile.mjs` guards this.
