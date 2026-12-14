@@ -170,6 +170,10 @@ try {
   await button('Проверить').click()
   await page.getByText('Да. Поле g4 свободно.').waitFor()
   await page.getByText('Проверить свою оценку позиции', { exact: true }).click()
+  // Variations load as soon as a move is selected (POST /api/lines, no AI), before "Объяснить".
+  await page.locator('.line-preview > div').filter({ hasText: 'Ответ на сыгранный ход' })
+    .getByRole('button', { name: 'Qh4#', exact: true }).waitFor()
+  assert.equal(await review.locator('.coach-text').count(), 0)
   await page.setViewportSize({ width: 1366, height: 768 })
   await page.evaluate(() => scrollTo(0, 0))
   await button('Объяснить выбранный ход').click()
