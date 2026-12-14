@@ -95,7 +95,7 @@ export function VoiceCoach({ game, ply, review, explanation, onSelect, onVariati
         const result = await api.explain(scenario.game_id, 1, controller.signal)
         if (request !== generation.current) return
         const reply = result.facts.reply_line?.moves_san ?? []
-        setVariation({ ...alternative, moves: [action.san, ...reply] })
+        setVariation({ ...alternative, moves: [action.san, ...reply], evaluation: result.facts.eval_after })
         const line = reply.join(' → ')
         setAnswer(`${t('Вариант', 'Нұсқа', "Variation")} ${action.san}. ${t('Оценка для белых', 'Ақтардың бағасы', "Evaluation for White")}: ${formatEvaluation(result.facts.eval_after, language)}. ${result.explanation}${line ? ` ${t('Продолжение', 'Жалғасы', "Continuation")}: ${line}.` : ''}`)
         return
