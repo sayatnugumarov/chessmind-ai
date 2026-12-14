@@ -205,3 +205,10 @@ so the h-file and rank 1 were cut off; zooming the browser to 90% hid the proble
 noticed. Fix: the board is a CSS size container, pieces are 78% of a square in container units, and grid
 tracks are `minmax(0, 1fr)` so content can never push the board wider than its box.
 `scripts/check-board-fit.mjs` checks 12 screen sizes and fails on the old CSS.
+
+## D21 — The evaluation chart shows the whole game inside its card (2026-12-14)
+With a real 44-move game (88 half-moves) the chart's 38 px bars made the page ~4,400 px wide and pushed the
+board off screen; the 4-move demo game never showed it. The chart card is now limited to the right panel and
+the bars shrink to fit (min 3 px), so the whole game is one overview on laptops (≥1280 px); smaller screens
+scroll inside the card, never the page. Kept rather than removed: it is the only whole-game overview (where
+the advantage swung), which matters for real games. `scripts/check-board-fit.mjs` covers long games.
