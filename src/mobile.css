@@ -1,0 +1,22 @@
+/* Phones and touch screens. Loaded after the other stylesheets. */
+
+@media (max-width: 720px), (pointer: coarse) {
+  /* Comfortable tap targets. Board squares and chart bars keep their own sizes. */
+  .app button:not(.square):not(.evaluation-step),
+  .app select,
+  .app summary,
+  .app .arrow-toggle { min-block-size: 44px; }
+  .app summary { display: list-item; align-content: center; }
+  .app .line-preview button { min-inline-size: 44px; font-size: .85rem; }
+  .app .arrow-toggle input { inline-size: 18px; block-size: 18px; }
+}
+
+/* There are no arrow keys to hint at on a touch screen. */
+@media (pointer: coarse) {
+  .app .review-board-frame ~ .hint { display: none; }
+}
+
+/* Phone held sideways: the whole board has to fit the screen height. */
+@media (max-width: 950px) and (max-height: 560px) and (orientation: landscape) {
+  .app .board-panel { max-inline-size: calc(100dvh - 8px); margin-inline: auto; }
+}
