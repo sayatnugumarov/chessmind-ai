@@ -10,6 +10,8 @@ Key sessions with the agentic coding tools. **Transcripts** are exports of the r
 | PR #1 review, mate explanations, v1.0, history cleanup (Dec 7) | Sayat | Claude Code | [transcript](2026-12-07-review-release-and-history-transcript.md) · [summary](2026-12-07-pr1-review-and-mate-explanations.md) |
 | Frontend coach workspace (Dec 8) | Daryn | Codex | [summary](2026-12-08-frontend-coach.md) |
 | AI evaluation, mate facts API, deployment (Dec 10–13) | Sayat | Claude Code | [transcript](2026-12-10-evaluation-and-deployment-transcript.md) |
+| Voice that reads moves as words, board arrows (Dec 13) | Daryn | Codex | [summary](2026-12-13-voice-arrows.md) |
+| Review layout and evaluation bar, with before/after measurements (Dec 14) | Daryn | Codex | [summary](2026-12-14-review-layout.md) |
 
 ## Moments worth reading
 
