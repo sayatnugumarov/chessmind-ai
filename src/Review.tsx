@@ -11,7 +11,7 @@ import { demoGame, demoNotes } from './demo'
 import { useEffect, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { LoaderCircle } from 'lucide-react'
-import { api, ApiError, classifications, formatEvaluation, type Game, type Review, type Explanation } from './api'
+import { api, ApiError, classifications, formatEvaluation, type Game, type Review, type Explanation, type EngineFacts } from './api'
 
 
 export default function GameReview({ visible, pgn, onPgnChange, importOpen, onImportOpenChange, onPractice }: {
@@ -26,6 +26,7 @@ export default function GameReview({ visible, pgn, onPgnChange, importOpen, onIm
   const [game, setGame] = useState<Game | null>(null)
   const [review, setReview] = useState<Review | null>(null)
   const [explanation, setExplanation] = useState<Explanation | null>(null)
+  const [lines, setLines] = useState<{ gameId: string; ply: number; facts: EngineFacts } | null>(null)
   const [hypothetical, setHypothetical] = useState<ReviewVariation | null>(null)
   const [ply, setPly] = useState(0)
   const [flipped, setFlipped] = useState(false)
@@ -116,8 +117,23 @@ export default function GameReview({ visible, pgn, onPgnChange, importOpen, onIm
     setHypothetical(null); setPly(next); setExplanation(null); setError('')
   }
   const demo = game === demoGame
+
+  // Load the engine variations for the selected move as soon as the game is analysed, without
+  // the AI (POST /api/lines, cached per ply on the server). "Объяснить" only adds the text.
+  // Failures are ignored: the explain flow still works and reports errors itself.
+  useEffect(() => {
+    if (!game || !review || demo || expired || ply === 0) return
+    const controller = new AbortController()
+    api.lines(game.game_id, ply, controller.signal)
+      .then(facts => setLines({ gameId: game.game_id, ply, facts }))
+      .catch(() => {})
+    return () => controller.abort()
+  }, [game, review, demo, expired, ply])
+
   const current = game?.moves.find(m => m.ply === ply)
   const move = review?.moves.find(m => m.ply === ply)
+  const loadedLines = lines && game && lines.gameId === game.game_id && lines.ply === ply ? lines.facts : null
+  const facts = explanation?.facts ?? loadedLines
   const players = game && `${game.headers.White || 'Белые'} — ${game.headers.Black || 'Чёрные'}`
 
   function openImporter() {
@@ -157,7 +173,7 @@ export default function GameReview({ visible, pgn, onPgnChange, importOpen, onIm
     <div className="workspace review-workspace">
       <div className="review-position">
         <ReviewBoard game={game} move={current} reviewed={move} initialEvaluation={review?.moves[0]?.eval_before}
-          ply={ply} explanation={explanation} hypothetical={hypothetical} variationSlot={variationSlot} disabled={busy === 'upload'}
+          ply={ply} facts={facts} hypothetical={hypothetical} variationSlot={variationSlot} disabled={busy === 'upload'}
           flipped={flipped} onFlip={() => setFlipped(!flipped)} onSelect={select} onPractice={onPractice}/>
       </div>
       <aside className="right-panel">

@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Chess, type Square } from 'chess.js'
 import { ArrowDownUp, ChevronLeft, ChevronRight } from 'lucide-react'
-import { formatEvaluation, type Evaluation, type Explanation, type Game, type GameMove, type ReviewedMove } from './api'
+import { formatEvaluation, type Evaluation, type EngineFacts, type Game, type GameMove, type ReviewedMove } from './api'
 import { EvaluationBar } from './EvaluationBar'
 import './review-board.css'
 
@@ -59,7 +59,7 @@ interface Props {
   reviewed?: ReviewedMove
   initialEvaluation?: Evaluation
   ply: number
-  explanation: Explanation | null
+  facts: EngineFacts | null
   disabled: boolean
   flipped: boolean
   onPractice: (fen: string) => void
@@ -67,19 +67,18 @@ interface Props {
   onSelect: (ply: number) => void
 }
 
-export function ReviewBoard({ game, move, reviewed, initialEvaluation, ply, explanation, hypothetical, variationSlot, disabled, flipped, onFlip, onSelect, onPractice }: Props) {
+export function ReviewBoard({ game, move, reviewed, initialEvaluation, ply, facts, hypothetical, variationSlot, disabled, flipped, onFlip, onSelect, onPractice }: Props) {
   const [showArrows, setShowArrows] = useState(() => {
     try { return localStorage.getItem(arrowPreference) !== 'off' } catch { return true }
   })
   const [before, setBefore] = useState(false)
   const [preview, setPreview] = useState<Preview | null>(null)
-  const [context, setContext] = useState({ move, explanation, hypothetical })
-  if (context.move !== move || context.explanation !== explanation || context.hypothetical !== hypothetical) {
-    setContext({ move, explanation, hypothetical })
+  const [context, setContext] = useState({ move, facts, hypothetical })
+  if (context.move !== move || context.facts !== facts || context.hypothetical !== hypothetical) {
+    setContext({ move, facts, hypothetical })
     if (context.move !== move) setBefore(false)
     setPreview(hypothetical && context.hypothetical !== hypothetical ? replay(hypothetical)[0] ?? null : null)
   }
-  const facts = explanation?.facts
   const lines: ReviewVariation[] = []
   if (facts && move) {
     facts.best_lines.forEach((line, index) => lines.push({
