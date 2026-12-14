@@ -160,3 +160,26 @@ The first run's numbers were not trusted until flagged answers were read:
   shown looked "invented" → the engine lines are stored with each answer and reused when regrading.
 The agent wrote all three bugs; the first two were found by reading flagged answers, the third because
 a number changed in an implausible way after a fix. The final numbers come from a fresh run after the fixes.
+
+## D18 — Sticky review board with a viewport-height budget (2026-12-14)
+
+Keep the board and its controls sticky on wide, sufficiently tall screens. Cap the
+column with `100dvh - 15rem` to leave space for the slim game header and board controls.
+After a successful load, fold the import form. Place the verdict, explanation,
+variations, and critical moments in that order, with voice and position tools closed.
+Render the variation buttons into the analysis column with a React portal so they
+still share the board's existing replay state. The phone layout puts the bar below the
+board and uses one page scroll.
+
+Review found that the first layout kept the import form expanded and hid variations
+inside the sticky column's own scrollbar. At 1366 × 768, the revised browser check
+requires the whole board, explanation, and variations card to fit at `scrollY = 0`.
+
+## D19 — White-relative evaluation bar (2026-12-14)
+
+Map centipawns to White's share with `50 + 50 × tanh(cp / 400)`. The center stays sensitive
+to small swings and large leads taper near the ends, while the text keeps the exact score.
+Mate fills the winning side, using the centipawn sign for an already-mated position. Flip
+the visual alignment only. Show the compact score on the rail and keep the exact value
+in the meter's accessible text. Reserve space for the empty rail so the board stays
+in place when analysis arrives.

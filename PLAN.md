@@ -68,3 +68,4 @@ Scope boundaries: no database, authentication, deployment, queues or streaming.
 - [x] Browser smoke coverage for those workflows against the real engine
 - [x] Saved voice and speed settings, sentence playback, and spoken chess notation
 - [x] Best-move, reply, and variation arrows with board rotation and a saved toggle
+- [x] Sticky desktop review board, compact mobile layout, and a position evaluation bar
