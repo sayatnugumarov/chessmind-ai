@@ -1,7 +1,9 @@
 import { useId, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Chess, type Square } from 'chess.js'
 import { ArrowDownUp, ChevronLeft, ChevronRight } from 'lucide-react'
-import { formatEvaluation, type Explanation, type Game, type GameMove, type ReviewedMove } from './api'
+import { formatEvaluation, type Evaluation, type Explanation, type Game, type GameMove, type ReviewedMove } from './api'
+import { EvaluationBar } from './EvaluationBar'
 import './review-board.css'
 
 const glyphs: Record<string, string> = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }
@@ -51,9 +53,11 @@ function ArrowOverlay({ arrow, flipped }: { arrow: BoardArrow; flipped: boolean 
 
 interface Props {
   hypothetical: ReviewVariation | null
+  variationSlot: HTMLDivElement | null
   game: Game | null
   move?: GameMove
   reviewed?: ReviewedMove
+  initialEvaluation?: Evaluation
   ply: number
   explanation: Explanation | null
   disabled: boolean
@@ -63,7 +67,7 @@ interface Props {
   onSelect: (ply: number) => void
 }
 
-export function ReviewBoard({ game, move, reviewed, ply, explanation, hypothetical, disabled, flipped, onFlip, onSelect, onPractice }: Props) {
+export function ReviewBoard({ game, move, reviewed, initialEvaluation, ply, explanation, hypothetical, variationSlot, disabled, flipped, onFlip, onSelect, onPractice }: Props) {
   const [showArrows, setShowArrows] = useState(() => {
     try { return localStorage.getItem(arrowPreference) !== 'off' } catch { return true }
   })
@@ -92,6 +96,11 @@ export function ReviewBoard({ game, move, reviewed, ply, explanation, hypothetic
   const uci = preview?.uci ?? (before ? '' : move?.uci)
   const moveLabel = move && `${move.move_number}${move.color === 'white' ? '.' : '…'} ${move.san}`
   const label = preview ? `${preview.line} · ${preview.san}` : (move ? `${before ? 'До' : 'После'} хода ${moveLabel}` : 'Начальная позиция')
+
+  const positionEvaluation = move
+    ? (before ? reviewed?.eval_before ?? facts?.eval_before : reviewed?.eval_after ?? facts?.eval_after)
+    : initialEvaluation
+  const displayedEvaluation = preview ? undefined : positionEvaluation
 
   function visibleArrow(): BoardArrow | null {
     if (!showArrows) return null
@@ -130,24 +139,27 @@ export function ReviewBoard({ game, move, reviewed, ply, explanation, hypothetic
       {move && <button aria-pressed={before && !preview} onClick={() => side(true)}>До хода</button>}
       <button aria-pressed={!before && !preview} onClick={() => side(false)}>{move ? 'После хода' : 'Начальная позиция'}</button>
     </div>}
-    <div className="board review-board" role="group" aria-label={label} tabIndex={game ? 0 : -1}
-      onKeyDown={e => {
-        if (!game || disabled || e.altKey || e.metaKey || e.ctrlKey) return
-        const target: Record<string, number> = { ArrowLeft: ply - 1, ArrowRight: ply + 1, Home: 0, End: game.moves.length }
-        if (e.key in target) { e.preventDefault(); onSelect(target[e.key]) }
-      }}>
-      {[...ranks].flatMap((rank, ri) => [...files].map((file, fi) => {
-        const square = (file + rank) as Square
-        const piece = board.get(square)
-        const light = (file.charCodeAt(0) - 97 + Number(rank)) % 2 === 0
-        const last = uci?.slice(0, 2) === square || uci?.slice(2, 4) === square
-        const occupant = piece ? (piece.color === 'w' ? 'белые, ' : 'чёрные, ') + names[piece.type] : 'пусто'
-        return <div key={square} className={`square ${light ? 'light' : 'dark'} ${last ? 'last' : ''}`} role="img" aria-label={square + ', ' + occupant}>
-          {fi === 0 && <span className="rank">{rank}</span>}{ri === 7 && <span className="file">{file}</span>}
-          {piece && <span className={`piece ${piece.color === 'w' ? 'white' : 'black'}`}>{glyphs[piece.type]}</span>}
-        </div>
-      }))}
-      {arrow && <ArrowOverlay arrow={arrow} flipped={flipped}/>}
+    <div className="review-board-frame">
+      <div className="board review-board" role="group" aria-label={label} tabIndex={game ? 0 : -1}
+        onKeyDown={e => {
+          if (!game || disabled || e.altKey || e.metaKey || e.ctrlKey) return
+          const target: Record<string, number> = { ArrowLeft: ply - 1, ArrowRight: ply + 1, Home: 0, End: game.moves.length }
+          if (e.key in target) { e.preventDefault(); onSelect(target[e.key]) }
+        }}>
+        {[...ranks].flatMap((rank, ri) => [...files].map((file, fi) => {
+          const square = (file + rank) as Square
+          const piece = board.get(square)
+          const light = (file.charCodeAt(0) - 97 + Number(rank)) % 2 === 0
+          const last = uci?.slice(0, 2) === square || uci?.slice(2, 4) === square
+          const occupant = piece ? (piece.color === 'w' ? 'белые, ' : 'чёрные, ') + names[piece.type] : 'пусто'
+          return <div key={square} className={`square ${light ? 'light' : 'dark'} ${last ? 'last' : ''}`} role="img" aria-label={square + ', ' + occupant}>
+            {fi === 0 && <span className="rank">{rank}</span>}{ri === 7 && <span className="file">{file}</span>}
+            {piece && <span className={`piece ${piece.color === 'w' ? 'white' : 'black'}`}>{glyphs[piece.type]}</span>}
+          </div>
+        }))}
+        {arrow && <ArrowOverlay arrow={arrow} flipped={flipped}/>}
+      </div>
+      <EvaluationBar value={displayedEvaluation} flipped={flipped}/>
     </div>
     <p className="board-arrow-description" role="status">{arrow?.description}</p>
     <div className="tools">
@@ -164,7 +176,9 @@ export function ReviewBoard({ game, move, reviewed, ply, explanation, hypothetic
     </div>
     {game && <button className="secondary start-position" onClick={() => onPractice(board.fen())}>Разыграть эту позицию</button>}
     {game && <p className="hint">На доске используйте ← и → для перехода между ходами.</p>}
-    {!!lines.length && <div className="line-preview">
+    {variationSlot && lines.some(line => line.moves.length) && createPortal(
+      <section className="history-card line-preview" aria-label="Варианты">
+        <h3>Варианты</h3>
       {lines.map(line => {
         const steps = replay(line)
         if (!steps.length) return null
@@ -175,6 +189,6 @@ export function ReviewBoard({ game, move, reviewed, ply, explanation, hypothetic
           </button>)}</div>
         </div>
       })}
-    </div>}
+      </section>, variationSlot)}
   </section>
 }

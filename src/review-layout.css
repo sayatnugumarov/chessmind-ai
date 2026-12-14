@@ -1,0 +1,61 @@
+.review-layout {
+  --review-pin-offset: 1rem;
+  --review-board-budget: max(15rem, calc(100dvh - 15rem));
+}
+
+.app--review .heading { padding-block: 12px 10px; }
+.app--review .heading h1 { margin-block: 0 4px; }
+.app--review:has(.loaded-game) .heading p { display: none; }
+
+.review-layout .review-workspace {
+  grid-template-columns: minmax(0, min(57%, var(--review-board-budget))) minmax(0, 1fr);
+  gap: clamp(12px, 1.8vw, 25px);
+}
+
+.loaded-game {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  padding: 7px 10px;
+}
+.loaded-game button, .close-import { padding: 5px 9px; }
+.close-import { margin-bottom: 7px; }
+.loaded-game strong { font-size: .87rem; overflow-wrap: anywhere; }
+
+.review-position { min-inline-size: 0; inline-size: 100%; }
+.review-workspace > .right-panel { gap: 9px; }
+.review-board-frame ~ .hint { margin-block: 5px; }
+
+.review-coach.analysis-card,
+.review-workspace .line-preview,
+.review-workspace .review-critical { padding: 10px 12px; }
+.review-workspace .review-critical { margin: 0; }
+.review-verdict, .review-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 9px; }
+.review-verdict h2, .review-workspace .line-preview h3 { margin: 0; font-size: .98rem; }
+.verdict-score, .review-facts { margin: 3px 0; font-size: .78rem; color: #45553d; }
+.review-actions { margin-block-start: 5px; }
+.review-actions button, .review-workspace .line-preview button { padding: 4px 7px; }
+.review-coach .result { margin-top: 7px; padding-top: 6px; }
+.review-coach .coach-text { margin-block: 4px 7px; line-height: 1.45; }
+.review-coach .fallback-note { margin-top: 6px; font-size: .75rem; }
+.review-workspace .line-preview > div { margin: 4px 0; }
+.review-workspace .line-preview > div > div { margin-top: 3px; }
+.variation-slot { display: contents; }
+.review-voice summary { cursor: pointer; font-weight: 650; font-size: .88rem; }
+.review-voice > .voice-coach { margin-top: 6px; padding: 0; border: 0; }
+.review-workspace .review-moves { max-block-size: 14rem; }
+
+@media (min-width: 951px) and (min-height: 560px) {
+  .review-position {
+    position: sticky;
+    inset-block-start: var(--review-pin-offset);
+  }
+}
+
+@media (max-width: 950px) {
+  .review-layout .review-workspace { grid-template-columns: minmax(0, 1fr); }
+  .review-position, .review-workspace > .right-panel { max-inline-size: 34rem; margin-inline: auto; }
+}

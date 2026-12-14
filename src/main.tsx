@@ -12,6 +12,7 @@ const promotionNames: Record<string, string> = { q: 'Ферзь', r: 'Ладья
 function App(){
   const [mode,setMode]=useState<'review'|'practice'>('review')
   const [reviewPgn, setReviewPgn] = useState('')
+  const [importOpen, setImportOpen] = useState(true)
   const [game,setGame]=useState(new Chess())
   const [selected,setSelected]=useState<Square|null>(null)
   const [promotion, setPromotion] = useState<Move[]>([])
@@ -66,6 +67,7 @@ function App(){
 
   function reviewPracticeGame() {
     setReviewPgn(game.pgn())
+    setImportOpen(true)
     setMode('review')
     requestAnimationFrame(() => document.getElementById('pgn')?.focus())
   }
@@ -73,7 +75,7 @@ function App(){
   async function analyze(){const id=++request.current;setLoading(true);setError('');try{const result=await analyzePosition(game.fen());if(id===request.current)setAnalysis(result)}catch{if(id===request.current)setError('Не удалось выполнить анализ. Попробуйте ещё раз.')}finally{if(id===request.current)setLoading(false)}}
   async function copy(){try{await navigator.clipboard.writeText(game.fen());setCopied(true)}catch{setError('Не удалось скопировать FEN. Выделите его в поле под доской.')}}
   const status=game.isCheckmate()?'Мат':game.isDraw()?'Ничья':game.isCheck()?'Шах':'Партия идёт'
-  return <div className="app"><aside className="sidebar">
+  return <div className={mode === 'review' ? 'app app--review' : 'app'}><aside className="sidebar">
     <a className="brand" href="./" aria-label="ChessMind AI"><BrainCircuit size={27}/>chessmind<span>AI</span></a>
     <nav className="side-nav" aria-label="Разделы">
       <button aria-pressed={mode === 'review'} onClick={() => setMode('review')}><Sparkles size={18}/>Разбор PGN</button>
@@ -83,7 +85,7 @@ function App(){
     <section className="heading"><div><h1 id="practice-heading" tabIndex={-1}>{mode === 'review' ? 'Разбор партии' : 'Свободная доска'}</h1>
       <p>{mode === 'review' ? 'Загрузите свою партию или откройте демо, чтобы разобрать ходы с тренером.' : 'Выберите фигуру и поле, чтобы разыграть позицию.'}</p>
     </div></section>
-    <div hidden={mode!=='review'}><GameReview visible={mode==='review'} pgn={reviewPgn} onPgnChange={setReviewPgn} onPractice={practicePosition}/></div>
+    <div hidden={mode!=='review'}><GameReview visible={mode==='review'} pgn={reviewPgn} onPgnChange={setReviewPgn} importOpen={importOpen} onImportOpenChange={setImportOpen} onPractice={practicePosition}/></div>
     <div className="workspace" hidden={mode!=='practice'}><section className="board-panel" aria-label="Шахматная доска">
       <div className="player"><b>♚</b><div>{flipped?'Белые фигуры':'Чёрные фигуры'}<small>Игра на одной доске</small></div><span>{status}</span></div>
       <div className="board">{ranks.flatMap((rank,ri)=>[...files].map((file,fi)=>{const square=`${file}${rank}` as Square,piece=game.get(square);return <button key={square} aria-label={`${square}${piece?` ${piece.color==='w'?'белые':'чёрные'} ${piece.type}`:''}`} aria-pressed={selected===square} disabled={promotion.length > 0} onClick={()=>click(square)} className={`square ${(file.charCodeAt(0)-97+rank)%2===0?'light':'dark'} ${selected===square?'selected':''} ${last?.from===square||last?.to===square?'last':''}`}>

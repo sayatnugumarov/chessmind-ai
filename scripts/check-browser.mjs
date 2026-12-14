@@ -87,6 +87,7 @@ try {
 
   await boardSquare('h4, чёрные, ферзь').waitFor()
 
+  await button('Загрузить другую партию').click()
   await page.locator('input[type="file"]').setInputFiles({
     name: 'sample.pgn',
     mimeType: 'application/x-chess-pgn',
@@ -96,12 +97,34 @@ try {
   const upload = page.waitForResponse(response => response.url().endsWith('/api/games') && response.status() === 201)
   await button('Загрузить PGN').click()
   await upload
+  await button('Загрузить другую партию').waitFor()
+  assert.equal(await page.locator('.import-game').count(), 0)
   const analysis = page.waitForResponse(response => response.url().endsWith('/analyze') && response.ok())
   await button('Анализировать партию').click()
   const analyzed = await (await analysis).json()
   const timeline = page.getByRole('region', { name: 'Оценка партии' })
   await timeline.waitFor()
   assert.equal(await timeline.getByRole('button').count(), 5)
+  await page.setViewportSize({ width: 1280, height: 620 })
+  const desktopLayout = await review.evaluate(node => {
+    const position = node.querySelector('.review-position')
+    const board = position.querySelector('.board')
+    const right = node.querySelector('.right-panel')
+    right.style.minHeight = '1600px'
+    const anchor = scrollY + position.getBoundingClientRect().top - 16
+    scrollTo(0, anchor + 180)
+    const paneTop = position.getBoundingClientRect().top
+    const boardBox = board.getBoundingClientRect()
+    const model = getComputedStyle(position).position
+    right.style.removeProperty('min-height')
+    scrollTo(0, 0)
+    return { paneTop, boardHeight: boardBox.height, boardBottom: boardBox.bottom, model }
+  })
+  assert.equal(desktopLayout.model, 'sticky')
+  assert.ok(Math.abs(desktopLayout.paneTop - 16) <= 1)
+  assert.ok(desktopLayout.boardHeight <= 620 - 176)
+  assert.ok(desktopLayout.boardBottom <= 620)
+  await page.setViewportSize({ width: 1400, height: 900 })
   const history = review.getByRole('region', { name: 'История партии' })
   await history.getByRole('button', { name: 'Критические', exact: true }).click()
   assert.ok(await history.locator('.review-move').count() < 4)
@@ -115,6 +138,22 @@ try {
   const best = analyzed.moves.find(move => move.ply === 3)
   const green = board.locator('svg[data-kind="best"]')
   await green.waitFor()
+  const meter = review.getByRole('meter', { name: 'Оценка позиции' })
+  await meter.waitFor()
+  const edgeGaps = () => meter.evaluate(node => {
+    const rail = node.getBoundingClientRect()
+    const white = node.firstElementChild.getBoundingClientRect()
+    return { top: white.top - rail.top, bottom: rail.bottom - white.bottom, share: white.height / (rail.height - 2) }
+  })
+  const normal = await edgeGaps()
+  assert.ok(normal.bottom <= 2 && normal.top > 2)
+  const whiteShare = await meter.getAttribute('aria-valuenow')
+  assert.ok(Math.abs(normal.share * 100 - Number(whiteShare)) <= 0.2)
+  await button('Перевернуть').click()
+  const flipped = await edgeGaps()
+  assert.ok(flipped.top <= 2 && flipped.bottom > 2)
+  assert.equal(await meter.getAttribute('aria-valuenow'), whiteShare)
+  await button('Перевернуть').click()
   assert.equal(await green.getAttribute('data-from'), best.best_move_uci.slice(0, 2))
   assert.equal(await green.getAttribute('data-to'), best.best_move_uci.slice(2, 4))
   await review.getByText('Зелёная стрелка: лучший ход ' + best.best_move_san, { exact: true }).waitFor()
@@ -130,12 +169,30 @@ try {
   await page.getByLabel('Моё утверждение').selectOption('empty')
   await button('Проверить').click()
   await page.getByText('Да. Поле g4 свободно.').waitFor()
+  await page.getByText('Проверить свою оценку позиции', { exact: true }).click()
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.evaluate(() => scrollTo(0, 0))
   await button('Объяснить выбранный ход').click()
   await review.locator('.coach-text').waitFor()
   const reply = page.locator('.line-preview > div').filter({ hasText: 'Ответ на сыгранный ход' })
   await reply.waitFor()
+  const aboveFold = await review.evaluate(node => {
+    const selectors = ['#review-board .board', '.coach-text', '.right-panel .line-preview']
+    return {
+      scroll: scrollY,
+      board: selectors.map(selector => {
+        const area = node.querySelector(selector).getBoundingClientRect()
+        return { top: area.top, bottom: area.bottom, inside: area.top >= 0 && area.bottom <= innerHeight }
+      })
+    }
+  })
+  assert.equal(aboveFold.scroll, 0)
+  assert.ok(aboveFold.board.every(area => area.inside), JSON.stringify(aboveFold.board))
+  assert.ok(aboveFold.board[1].bottom <= aboveFold.board[2].top)
   const red = board.locator('svg[data-kind="reply"]')
   await red.waitFor()
+  assert.equal(await meter.getAttribute('aria-valuenow'), '0')
+  assert.equal(await meter.locator('.position-evaluation-score').innerText(), 'M1')
   assert.equal(await red.getAttribute('data-from'), 'd8')
   assert.equal(await red.getAttribute('data-to'), 'h4')
   assert.equal(await red.locator('line').getAttribute('x1'), '3.5')
@@ -148,13 +205,24 @@ try {
   await reply.getByRole('button', { name: 'Qh4#', exact: true }).click()
   const blue = board.locator('svg[data-kind="variation"]')
   await blue.waitFor()
+  assert.equal(await meter.count(), 0)
   assert.equal(await blue.getAttribute('data-from'), 'd8')
   assert.equal(await blue.getAttribute('data-to'), 'h4')
   await button('После хода').click()
   await red.waitFor()
-  await page.setViewportSize({ width: 390, height: 844 })
+  await page.setViewportSize({ width: 375, height: 812 })
   const smallArrow = await red.boundingBox()
-  assert.ok(smallArrow && smallArrow.width > 240 && smallArrow.width < 390)
+  assert.ok(smallArrow && smallArrow.width > 240 && smallArrow.width < 375)
+  const phone = await review.evaluate(node => {
+    const rect = selector => node.querySelector(selector).getBoundingClientRect()
+    const board = rect('#review-board .board')
+    const meter = rect('.position-evaluation')
+    const coach = rect('.coach-text')
+    const variations = rect('.right-panel .line-preview')
+    return board.bottom <= meter.top && meter.width > meter.height
+      && meter.bottom <= coach.top && coach.bottom <= variations.top
+  })
+  assert.ok(phone, 'Phone order should be board, evaluation bar, explanation and variations')
   assert.equal(await red.evaluate(svg => getComputedStyle(svg).pointerEvents), 'none')
   await page.setViewportSize({ width: 1400, height: 900 })
   const report = page.waitForEvent('download')
@@ -166,6 +234,8 @@ try {
   assert.match(reportText, /Stockfish/)
 
   assert.equal(await review.locator('.voice-coach').count(), 1)
+  assert.equal(await question.isVisible(), false)
+  await page.getByText('Спросить о ходе голосом или текстом', { exact: true }).click()
   await question.fill('Что если Nc3?')
   await button('Выполнить').click()
   await page.locator('.voice-coach .result').getByText(/Вариант Nc3.+Оценка для белых/s).waitFor()
@@ -227,8 +297,9 @@ try {
   assert.match(await practice.locator('.move-list').innerText(), /a8=N/)
   await button('Отменить').click()
   assert.equal(await page.getByLabel('Текущая позиция FEN').inputValue(), customFen)
-  await page.setViewportSize({ width: 390, height: 844 })
+  await page.setViewportSize({ width: 375, height: 812 })
   await button('Разбор PGN').click()
+  assert.equal(await review.locator('.review-position').evaluate(node => getComputedStyle(node).position), 'static')
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Horizontal overflow on mobile')
   await page.getByRole('checkbox', { name: 'Стрелки' }).uncheck()
   await page.reload()
@@ -241,7 +312,7 @@ try {
   assert.equal(await speed.inputValue(), '1.05')
   await page.getByRole('checkbox', { name: 'Стрелки' }).check()
   assert.deepEqual(errors, [])
-  console.log('PASS: demo, real Stockfish, timeline, voice controls, board arrows, hypothetical board preview, session recovery, request cancellation, history filters, report export, FEN, promotions and mobile layout')
+  console.log('PASS: demo, real Stockfish, timeline, voice controls, board arrows, compact review without scrolling, sticky board, evaluation bar, hypothetical board preview, session recovery, request cancellation, history filters, report export, FEN, promotions and mobile layout')
 } finally {
   await browser.close()
 }

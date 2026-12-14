@@ -13,4 +13,3 @@
 .evaluation-label { font-size: .69rem; display: block; margin: 4px 0 0; }
 .evaluation-critical { position: absolute; inset: auto 0 0; font-size: .4rem; color: #854734; }
 .evaluation-selected { margin-bottom: 0; font-weight: 650; }
-.review-position { min-width: 0; width: 100%; max-width: 720px; margin-inline: auto; }
