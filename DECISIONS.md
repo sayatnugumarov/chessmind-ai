@@ -212,3 +212,11 @@ board off screen; the 4-move demo game never showed it. The chart card is now li
 the bars shrink to fit (min 3 px), so the whole game is one overview on laptops (≥1280 px); smaller screens
 scroll inside the card, never the page. Kept rather than removed: it is the only whole-game overview (where
 the advantage swung), which matters for real games. `scripts/check-board-fit.mjs` covers long games.
+
+## D22 — Variations for every move, without the AI (2026-12-14)
+Variations used to arrive only with the AI explanation, so a player saw "what was better" only after
+asking the LLM. `POST /api/lines` returns the Stockfish facts for one move (best lines, reply, mate squares)
+with no LLM call and no rate limit; the frontend loads it whenever a move is selected. Facts are cached
+per ply and `/explain` reuses them, so the board's variations and the AI's text describe the same lines.
+While a line is previewed, the evaluation bar shows that line's score instead of going empty.
+**Trade-off:** each newly selected move costs ~1 s of Stockfish time on the server (cached afterwards).
