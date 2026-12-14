@@ -209,7 +209,9 @@ try {
   await reply.getByRole('button', { name: 'Qh4#', exact: true }).click()
   const blue = board.locator('svg[data-kind="variation"]')
   await blue.waitFor()
-  assert.equal(await meter.count(), 0)
+  // While a line is previewed the bar shows that line's engine score (was empty before).
+  assert.equal(await meter.count(), 1)
+  assert.equal(await meter.locator('.position-evaluation-score').innerText(), 'M1')
   assert.equal(await blue.getAttribute('data-from'), 'd8')
   assert.equal(await blue.getAttribute('data-to'), 'h4')
   await button('После хода').click()

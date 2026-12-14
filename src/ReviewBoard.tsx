@@ -9,8 +9,9 @@ import './review-board.css'
 const glyphs: Record<string, string> = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }
 const names: Record<string, string> = { k: 'король', q: 'ферзь', r: 'ладья', b: 'слон', n: 'конь', p: 'пешка' }
 
-export type ReviewVariation = { fen: string; moves: string[]; label: string }
-type Preview = { line: string; index: number; fen: string; uci: string; san: string }
+// `evaluation`: the engine's score for the whole line (shown on the bar while previewing it).
+export type ReviewVariation = { fen: string; moves: string[]; label: string; evaluation?: Evaluation }
+type Preview = { line: string; index: number; fen: string; uci: string; san: string; evaluation?: Evaluation }
 
 function replay(line: ReviewVariation): Preview[] {
   const board = new Chess(line.fen)
@@ -18,7 +19,7 @@ function replay(line: ReviewVariation): Preview[] {
   for (const san of line.moves) {
     try {
       const move = board.move(san)
-      steps.push({ line: line.label, index: steps.length, fen: board.fen(), uci: move.from + move.to, san: move.san })
+      steps.push({ line: line.label, index: steps.length, fen: board.fen(), uci: move.from + move.to, san: move.san, evaluation: line.evaluation })
     } catch { break }
   }
   return steps
@@ -82,10 +83,10 @@ export function ReviewBoard({ game, move, reviewed, initialEvaluation, ply, fact
   const lines: ReviewVariation[] = []
   if (facts && move) {
     facts.best_lines.forEach((line, index) => lines.push({
-      fen: move.fen_before, moves: line.moves_san, label: `Вариант ${index + 1} · ${formatEvaluation(line.eval)}`
+      fen: move.fen_before, moves: line.moves_san, label: `Вариант ${index + 1} · ${formatEvaluation(line.eval)}`, evaluation: line.eval
     }))
     if (facts.reply_line) lines.push({
-      fen: move.fen_after, moves: facts.reply_line.moves_san, label: 'Ответ на сыгранный ход'
+      fen: move.fen_after, moves: facts.reply_line.moves_san, label: 'Ответ на сыгранный ход', evaluation: facts.reply_line.eval
     })
   }
   if (hypothetical) lines.push(hypothetical)
@@ -99,7 +100,9 @@ export function ReviewBoard({ game, move, reviewed, initialEvaluation, ply, fact
   const positionEvaluation = move
     ? (before ? reviewed?.eval_before ?? facts?.eval_before : reviewed?.eval_after ?? facts?.eval_after)
     : initialEvaluation
-  const displayedEvaluation = preview ? undefined : positionEvaluation
+  // While previewing a line show that line's engine score; for a hypothetical move without one,
+  // keep the current position's score instead of an empty bar.
+  const displayedEvaluation = preview ? preview.evaluation ?? positionEvaluation : positionEvaluation
 
   function visibleArrow(): BoardArrow | null {
     if (!showArrows) return null
