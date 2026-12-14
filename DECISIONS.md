@@ -196,3 +196,12 @@ Mate fills the winning side, using the centipawn sign for an already-mated posit
 the visual alignment only. Show the compact score on the rail and keep the exact value
 in the meter's accessible text. Reserve space for the empty rail so the board stays
 in place when analysis arrives.
+
+## D20 — Pieces are sized from the board, not from the screen (2026-12-14)
+After D18 the board's size depends on the viewport *height* (it must fit without scrolling), but pieces
+were still sized from the viewport *width* (`vw`, and a fixed 62 px above 1500 px). On laptops with
+125–150% display scaling (e.g. 1536×730 CSS px) the board got 460 px while its squares needed 496 px,
+so the h-file and rank 1 were cut off; zooming the browser to 90% hid the problem, which is how it was
+noticed. Fix: the board is a CSS size container, pieces are 78% of a square in container units, and grid
+tracks are `minmax(0, 1fr)` so content can never push the board wider than its box.
+`scripts/check-board-fit.mjs` checks 12 screen sizes and fails on the old CSS.
