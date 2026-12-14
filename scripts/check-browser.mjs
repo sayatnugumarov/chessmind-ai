@@ -174,10 +174,16 @@ try {
   await page.locator('.line-preview > div').filter({ hasText: 'Ответ на сыгранный ход' })
     .getByRole('button', { name: 'Qh4#', exact: true }).waitFor()
   assert.equal(await review.locator('.coach-text').count(), 0)
+  await page.locator('.line-preview > div').filter({ hasText: 'Ответ на сыгранный ход' })
+    .getByRole('button', { name: 'Qh4#', exact: true }).click()
+  await board.locator('svg[data-kind="variation"]').waitFor()
   await page.setViewportSize({ width: 1366, height: 768 })
   await page.evaluate(() => scrollTo(0, 0))
   await button('Объяснить выбранный ход').click()
   await review.locator('.coach-text').waitFor()
+  // The explanation carries the same lines, so the open variation preview must stay open.
+  assert.equal(await board.locator('svg[data-kind="variation"]').count(), 1)
+  await button('После хода').click()
   const reply = page.locator('.line-preview > div').filter({ hasText: 'Ответ на сыгранный ход' })
   await reply.waitFor()
   const aboveFold = await review.evaluate(node => {
@@ -209,9 +215,10 @@ try {
   await reply.getByRole('button', { name: 'Qh4#', exact: true }).click()
   const blue = board.locator('svg[data-kind="variation"]')
   await blue.waitFor()
-  // While a line is previewed the bar shows that line's engine score (was empty before).
+  // Previewing a line shows its score; Qh4# itself is checkmate, so the bar shows the result.
   assert.equal(await meter.count(), 1)
-  assert.equal(await meter.locator('.position-evaluation-score').innerText(), 'M1')
+  assert.equal(await meter.locator('.position-evaluation-score').innerText(), '0-1')
+  assert.equal(await meter.getAttribute('aria-valuetext'), 'Мат. Победа чёрных')
   assert.equal(await blue.getAttribute('data-from'), 'd8')
   assert.equal(await blue.getAttribute('data-to'), 'h4')
   await button('После хода').click()
@@ -245,8 +252,11 @@ try {
   await question.fill('Что если Nc3?')
   await button('Выполнить').click()
   await page.locator('.voice-coach .result').getByText(/Вариант Nc3.+Оценка для белых/s).waitFor()
+  const coachScore = (await page.locator('.voice-coach .result').innerText()).match(/Оценка для белых: ([+−-]?\d+\.\d+)/)[1]
   await button('Показать вариант на доске').click()
   await boardSquare('c3, белые, конь').waitFor()
+  // The bar shows the same engine score as the coach's answer for the hypothetical move.
+  assert.equal(Number((await meter.getAttribute('aria-valuetext')).replace('−', '-')), Number(coachScore.replace('−', '-')))
   assert.equal(await moves.count(), 4)
   await button('После хода').click()
   await boardSquare('g4, белые, пешка').waitFor()
