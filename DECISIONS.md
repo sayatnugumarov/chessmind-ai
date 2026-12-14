@@ -196,3 +196,12 @@ Mate fills the winning side, using the centipawn sign for an already-mated posit
 the visual alignment only. Show the compact score on the rail and keep the exact value
 in the meter's accessible text. Reserve space for the empty rail so the board stays
 in place when analysis arrives.
+
+## D23 — Russian, Kazakh, and English interface (2026-12-15)
+
+The page title includes a native language selector. React context updates both
+workspaces without reloading the page, and local storage restores the selection.
+Keep stable variation IDs so changing the displayed label preserves the open line.
+Local hints, demo text and report labels use the selected language. Live
+explanations use the server's configured language and command recognition uses
+Russian.

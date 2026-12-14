@@ -18,6 +18,8 @@ assert.equal(ru('**Сыграйте** `Nxf7`, и соперник *потеря�
 assert.equal(ru('Обычный русский текст. Король защищён, всё в порядке.'), 'Обычный русский текст. Король защищён, всё в порядке.')
 assert.equal(ru('Метка тестe4 и Qh9 и e4=Q остались в тексте.'), 'Метка тестe4 и Qh9 и e4=Q остались в тексте.')
 assert.equal(toSpeech('Qh4#', 'en-US'), 'queen aitch four, checkmate')
+assert.equal(toSpeech('Qh4#', 'kk-KZ'), 'уәзір аш төрт, мат')
+assert.equal(toSpeech('Nxf7', 'kk-KZ'), 'ат эф жеті алады')
 assert.deepEqual(speechSentences('Сначала 1. f3. Оценка −1.25; затем Qh4#? Да!', 'ru'), [
   'Сначала 1. эф три.', 'Оценка −1.25;', 'затем ферзь аш четыре, мат?', 'Да!'
 ])
