@@ -49,13 +49,21 @@
 .review-workspace .review-moves { max-block-size: 14rem; }
 
 @media (min-width: 951px) and (min-height: 560px) {
+  .review-workspace--analyzed { --review-board-budget: max(15rem, calc(100dvh - 16rem)); }
   .review-position {
     position: sticky;
     inset-block-start: var(--review-pin-offset);
   }
 }
 
+@media (min-width: 951px) {
+  .review-position { display: flex; flex-direction: column; gap: 8px; }
+  .review-position > .evaluation-timeline { order: -1; }
+}
+
 @media (max-width: 950px) {
   .review-layout .review-workspace { grid-template-columns: minmax(0, 1fr); }
-  .review-position, .review-workspace > .right-panel { max-inline-size: 34rem; margin-inline: auto; }
+  .review-position { display: contents; }
+  .review-position > *, .review-workspace > .right-panel { width: 100%; max-inline-size: 34rem; margin-inline: auto; }
+  .review-position > .evaluation-timeline { order: 1; }
 }

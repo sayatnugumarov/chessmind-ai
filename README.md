@@ -111,7 +111,8 @@ example checks a legal alternative from before the selected move using the exist
 Stockfish-backed review API. **Проверить свою оценку позиции** checks a square for
 attacks, defenses, or occupancy using the position before the move.
 
-After analysis, click a bar in **Оценка партии** to jump to that move. When the coach returns
+After analysis, click a move in **Оценка партии** to jump to it. The compact strip is above
+the board on desktop and below the review panels on phones. When the coach returns
 a reply, click its moves in **Варианты** below the explanation. A hypothetical answer has a **Показать вариант на доске**
 button. Return to the recorded position with **После хода**. If the backend restarts during
 review, **Восстановить партию** resubmits the original PGN and keeps the selected move.

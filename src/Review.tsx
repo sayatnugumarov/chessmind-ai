@@ -154,11 +154,12 @@ export default function GameReview({ visible, pgn, onPgnChange, importOpen, onIm
         Восстановить партию
       </button>
     </div>}
-    <div className="workspace review-workspace">
+    <div className={review ? 'workspace review-workspace review-workspace--analyzed' : 'workspace review-workspace'}>
       <div className="review-position">
         <ReviewBoard game={game} move={current} reviewed={move} initialEvaluation={review?.moves[0]?.eval_before}
           ply={ply} explanation={explanation} hypothetical={hypothetical} variationSlot={variationSlot} disabled={busy === 'upload'}
           flipped={flipped} onFlip={() => setFlipped(!flipped)} onSelect={select} onPractice={onPractice}/>
+        {game && review && <EvaluationTimeline game={game} review={review} ply={ply} disabled={busy === 'upload'} onSelect={select}/>}
       </div>
       <aside className="right-panel">
         <section className="analysis-card review-coach" aria-label="Разбор хода">
@@ -208,7 +209,7 @@ export default function GameReview({ visible, pgn, onPgnChange, importOpen, onIm
             </button>
           }) : <p>Ошибок и грубых ошибок не найдено.</p>}</div>
         </section>}
-        {game && review && <EvaluationTimeline game={game} review={review} ply={ply} disabled={busy === 'upload'} onSelect={select}/>}
+
         {visible && game && <details className="history-card review-voice">
           <summary>Спросить о ходе голосом или текстом</summary>
           <VoiceCoach key={`voice-${game.game_id}-${ply}`} game={game} ply={ply} review={review} explanation={explanation}

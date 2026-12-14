@@ -105,6 +105,10 @@ try {
   const timeline = page.getByRole('region', { name: 'Оценка партии' })
   await timeline.waitFor()
   assert.equal(await timeline.getByRole('button').count(), 5)
+  const graphBox = await timeline.boundingBox()
+  const boardBox = await board.boundingBox()
+  assert.ok(graphBox.y + graphBox.height <= boardBox.y)
+  assert.ok(graphBox.height < 90, 'Game evaluation should fit in a compact strip')
   await page.setViewportSize({ width: 1280, height: 620 })
   const desktopLayout = await review.evaluate(node => {
     const position = node.querySelector('.review-position')
@@ -132,6 +136,7 @@ try {
   await history.getByRole('button', { name: 'Все ходы', exact: true }).click()
   assert.equal(await history.locator('.review-move').count(), 4)
   await timeline.getByRole('button', { name: /^2\. g4,/ }).click()
+  assert.match(await timeline.locator('output').innerText(), /2\. g4/)
   await boardSquare('g4, белые, пешка').waitFor()
   await button('До хода').click()
   await boardSquare('g2, белые, пешка').waitFor()
@@ -219,8 +224,9 @@ try {
     const meter = rect('.position-evaluation')
     const coach = rect('.coach-text')
     const variations = rect('.right-panel .line-preview')
+    const graph = rect('.evaluation-timeline')
     return board.bottom <= meter.top && meter.width > meter.height
-      && meter.bottom <= coach.top && coach.bottom <= variations.top
+      && meter.bottom <= coach.top && coach.bottom <= variations.top && variations.bottom <= graph.top
   })
   assert.ok(phone, 'Phone order should be board, evaluation bar, explanation and variations')
   assert.equal(await red.evaluate(svg => getComputedStyle(svg).pointerEvents), 'none')

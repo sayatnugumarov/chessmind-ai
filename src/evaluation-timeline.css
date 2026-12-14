@@ -1,15 +1,46 @@
-.evaluation-timeline { margin-top: 18px; padding: 16px; border: 1px solid #d7e0cc; border-radius: 9px; background: #fafbf6; }
-.evaluation-timeline h3 { margin: 0; font-size: .92rem; color: #304632; }
-.evaluation-timeline p { font-size: .75rem; line-height: 1.5; color: #4f624b; }
-.evaluation-track { display: flex; gap: 3px; overflow-x: auto; padding: 4px; }
-.evaluation-step { flex: 1 0 38px; min-width: 0; position: relative; padding: 2px 3px 7px; border: 1px solid transparent; border-radius: 4px; background: #edf1e7; color: #344b36; }
-.evaluation-step:hover, .evaluation-step[aria-pressed=true] { border-color: #778f69; background: #e1e9d8; }
+.evaluation-timeline {
+  padding: 6px 9px 5px;
+  border: 1px solid #ccd9c9;
+  border-radius: 8px;
+  background: #f6f8f3;
+}
+.evaluation-heading { display: flex; align-items: center; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; }
+.evaluation-heading h3 { margin: 0; color: #304632; font-size: .82rem; }
+.evaluation-selected { color: #455944; font-size: .72rem; font-variant-numeric: tabular-nums; }
+.evaluation-selected strong { margin-left: 3px; padding: 2px 5px; border-radius: 4px; color: #2d4532; background: #e2ebdf; white-space: nowrap; }
+
+.evaluation-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(42px, 1fr);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  margin-top: 4px;
+}
+.evaluation-step {
+  min-width: 0;
+  position: relative;
+  padding: 2px 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #344b36;
+}
+.evaluation-step:hover { background: #edf2ea; }
+.evaluation-step[aria-pressed=true] { background: #dce9d9; }
 .evaluation-step:focus-visible { outline-offset: -2px; }
-.evaluation-bars { display: grid; grid-template-rows: 1fr 1fr; height: 62px; }
+.evaluation-bars { display: grid; grid-template-rows: 1fr 1fr; height: 20px; }
 .evaluation-bars > span { position: relative; }
-.evaluation-positive { border-bottom: 1px solid #728267; }
-.evaluation-bars > span > span { position: absolute; inset: auto 0 0; background: #4e774a; }
-.evaluation-bars .evaluation-negative > span { inset: 0 0 auto; background: #854734; }
-.evaluation-label { font-size: .69rem; display: block; margin: 4px 0 0; }
-.evaluation-critical { position: absolute; inset: auto 0 0; font-size: .4rem; color: #854734; }
-.evaluation-selected { margin-bottom: 0; font-weight: 650; }
+.evaluation-positive { border-bottom: 1px solid #adbdac; }
+.evaluation-bars > span > span {
+  position: absolute;
+  inset: auto 0 0;
+  width: min(56%, 18px);
+  margin-inline: auto;
+  min-height: 1px;
+  border-radius: 2px 2px 0 0;
+  background: #386c49;
+}
+.evaluation-bars .evaluation-negative > span { inset: 0 0 auto; border-radius: 0 0 2px 2px; background: #a54d3d; }
+.evaluation-label { display: block; margin-top: 1px; font-size: .68rem; line-height: 1.1; }
+.evaluation-critical { position: absolute; inset: auto 0 -1px; color: #933c31; font-size: .38rem; }
