@@ -192,6 +192,13 @@ it uses the offline demo):
 node scripts/check-board-fit.mjs
 ```
 
+Phone layout (tap targets, board shown when a move is picked, sideways phone; needs the
+backend with Stockfish):
+
+```powershell
+node scripts/check-mobile.mjs
+```
+
 ## Online version (optional)
 
 The course only requires the local setup above. For a link that works without installing anything,
