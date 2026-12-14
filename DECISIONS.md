@@ -196,3 +196,11 @@ Mate fills the winning side, using the centipawn sign for an already-mated posit
 the visual alignment only. Show the compact score on the rail and keep the exact value
 in the meter's accessible text. Reserve space for the empty rail so the board stays
 in place when analysis arrives.
+
+## D22 — Variations for every move, without the AI (2026-12-14)
+Variations used to arrive only with the AI explanation, so a player saw "what was better" only after
+asking the LLM. `POST /api/lines` returns the Stockfish facts for one move (best lines, reply, mate squares)
+with no LLM call and no rate limit; the frontend loads it whenever a move is selected. Facts are cached
+per ply and `/explain` reuses them, so the board's variations and the AI's text describe the same lines.
+While a line is previewed, the evaluation bar shows that line's score instead of going empty.
+**Trade-off:** each newly selected move costs ~1 s of Stockfish time on the server (cached afterwards).
