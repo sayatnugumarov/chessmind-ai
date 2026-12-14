@@ -133,7 +133,9 @@ export default function GameReview({ visible, pgn, onPgnChange, importOpen, onIm
   const current = game?.moves.find(m => m.ply === ply)
   const move = review?.moves.find(m => m.ply === ply)
   const loadedLines = lines && game && lines.gameId === game.game_id && lines.ply === ply ? lines.facts : null
-  const facts = explanation?.facts ?? loadedLines
+  // Prefer the already-loaded lines: the explanation carries the same facts (one server cache) but as a
+  // new object, and a new object would make the board reset an open variation preview.
+  const facts = loadedLines ?? explanation?.facts ?? null
   const players = game && `${game.headers.White || 'Белые'} — ${game.headers.Black || 'Чёрные'}`
 
   function openImporter() {
