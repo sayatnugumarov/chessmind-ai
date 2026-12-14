@@ -131,13 +131,14 @@ export function ReviewBoard({ game, move, reviewed, initialEvaluation, ply, expl
   }
 
   return <section id="review-board" className="board-panel" aria-label="Просмотр позиции">
-    <div className="review-board-heading">
-      <span role="status">{label}</span>
-      {(move || preview) && <div className="board-switch" role="group" aria-label="Позиция хода">
-        {move && <button aria-pressed={before && !preview} onClick={() => side(true)}>До хода</button>}
-        <button aria-pressed={!before && !preview} onClick={() => side(false)}>{move ? 'После хода' : 'Начальная позиция'}</button>
-      </div>}
-    </div>
+    <div className="player"><b aria-hidden="true">♚</b><div>
+      {game ? `${game.headers.White || 'Белые'} — ${game.headers.Black || 'Чёрные'}` : 'Ваша партия'}
+      <small role="status">{label}</small>
+    </div></div>
+    {(move || preview) && <div className="board-switch" aria-label="Позиция хода">
+      {move && <button aria-pressed={before && !preview} onClick={() => side(true)}>До хода</button>}
+      <button aria-pressed={!before && !preview} onClick={() => side(false)}>{move ? 'После хода' : 'Начальная позиция'}</button>
+    </div>}
     <div className="review-board-frame">
       <div className="board review-board" role="group" aria-label={label} tabIndex={game ? 0 : -1}
         onKeyDown={e => {

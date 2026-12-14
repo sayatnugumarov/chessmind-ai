@@ -107,7 +107,7 @@ try {
   assert.equal(await timeline.getByRole('button').count(), 5)
   const graphBox = await timeline.boundingBox()
   const boardBox = await board.boundingBox()
-  assert.ok(graphBox.y + graphBox.height <= boardBox.y)
+  assert.ok(graphBox.x >= boardBox.x + boardBox.width, 'The chart belongs in the right analysis column')
   assert.ok(graphBox.height < 90, 'Game evaluation should fit in a compact strip')
   await page.setViewportSize({ width: 1280, height: 620 })
   const desktopLayout = await review.evaluate(node => {

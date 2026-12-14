@@ -111,8 +111,9 @@ example checks a legal alternative from before the selected move using the exist
 Stockfish-backed review API. **Проверить свою оценку позиции** checks a square for
 attacks, defenses, or occupancy using the position before the move.
 
-After analysis, click a move in **Оценка партии** to jump to it. The compact strip is above
-the board on desktop and below the review panels on phones. When the coach returns
+After analysis, click a move in **Оценка партии** to jump to it. The compact chart sits below
+the variations in the analysis column and shows the selected score in its header.
+Its bars shrink to fit a long game. When the coach returns
 a reply, click its moves in **Варианты** below the explanation. A hypothetical answer has a **Показать вариант на доске**
 button. Return to the recorded position with **После хода**. If the backend restarts during
 review, **Восстановить партию** resubmits the original PGN and keeps the selected move.
@@ -179,6 +180,13 @@ node scripts/check-browser.mjs
 
 The browser check uses the real engine. It simulates a stale game ID and stubs the browser's
 speech APIs to verify the controls and state transitions.
+
+To check that the board is never cut off (laptop, desktop, tablet and phone sizes; needs only Vite,
+it uses the offline demo):
+
+```powershell
+node scripts/check-board-fit.mjs
+```
 
 ## Online version (optional)
 

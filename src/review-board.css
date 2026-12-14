@@ -72,17 +72,3 @@
     padding: 0 4px;
   }
 }
-
-.review-board-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 5px 10px;
-  margin-block: 2px 7px;
-  min-block-size: 30px;
-  color: #344b36;
-  font-size: .78rem;
-}
-.review-board-heading .board-switch { margin: 0; }
-.review-board-heading .board-switch button { padding: 5px 9px; font-size: .75rem; }

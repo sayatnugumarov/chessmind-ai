@@ -1,46 +1,58 @@
 .evaluation-timeline {
-  padding: 6px 9px 5px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: 8px 10px;
   border: 1px solid #ccd9c9;
   border-radius: 8px;
   background: #f6f8f3;
 }
 .evaluation-heading { display: flex; align-items: center; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; }
-.evaluation-heading h3 { margin: 0; color: #304632; font-size: .82rem; }
-.evaluation-selected { color: #455944; font-size: .72rem; font-variant-numeric: tabular-nums; }
-.evaluation-selected strong { margin-left: 3px; padding: 2px 5px; border-radius: 4px; color: #2d4532; background: #e2ebdf; white-space: nowrap; }
+.evaluation-heading h3 { margin: 0; color: #304632; font-size: .85rem; }
+.evaluation-selected { color: #455944; font-size: .75rem; font-variant-numeric: tabular-nums; }
+.evaluation-selected strong { margin-inline-start: 3px; padding: 2px 5px; border-radius: 4px; color: #2d4532; background: #e2ebdf; white-space: nowrap; }
 
 .evaluation-track {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(42px, 1fr);
+  display: flex;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  gap: 1px;
   overflow-x: auto;
   scrollbar-width: thin;
   margin-top: 4px;
 }
 .evaluation-step {
-  min-width: 0;
+  flex: 1 1 0;
+  min-inline-size: 3px;
+  container-type: inline-size;
   position: relative;
-  padding: 2px 0 4px;
+  overflow: hidden;
+  padding: 2px 0 5px;
   border: 0;
   border-radius: 4px;
   background: transparent;
   color: #344b36;
 }
-.evaluation-step:hover { background: #edf2ea; }
-.evaluation-step[aria-pressed=true] { background: #dce9d9; }
+.evaluation-step:hover,
+.evaluation-step[aria-pressed=true] { background: #dce9d9; box-shadow: inset 0 0 0 1px #778f69; }
 .evaluation-step:focus-visible { outline-offset: -2px; }
-.evaluation-bars { display: grid; grid-template-rows: 1fr 1fr; height: 20px; }
+.evaluation-bars { display: grid; grid-template-rows: 1fr 1fr; height: 26px; }
 .evaluation-bars > span { position: relative; }
 .evaluation-positive { border-bottom: 1px solid #adbdac; }
 .evaluation-bars > span > span {
   position: absolute;
   inset: auto 0 0;
-  width: min(56%, 18px);
-  margin-inline: auto;
+  width: clamp(3px, 70%, 18px);
+  max-width: 100%;
   min-height: 1px;
+  margin-inline: auto;
   border-radius: 2px 2px 0 0;
   background: #386c49;
 }
 .evaluation-bars .evaluation-negative > span { inset: 0 0 auto; border-radius: 0 0 2px 2px; background: #a54d3d; }
-.evaluation-label { display: block; margin-top: 1px; font-size: .68rem; line-height: 1.1; }
+.evaluation-label { display: block; margin-top: 2px; font-size: .68rem; line-height: 1.1; }
 .evaluation-critical { position: absolute; inset: auto 0 -1px; color: #933c31; font-size: .38rem; }
+
+/* Preserve a whole-game overview as points get narrow. The header names the selected move. */
+@container (max-width: 26px) {
+  .evaluation-label { visibility: hidden; }
+}
