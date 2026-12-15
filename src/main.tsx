@@ -6,7 +6,7 @@ import { analyzePosition, practiceAdvice, type Analysis } from './analysis'
 import './style.css'
 import GameReview from './Review'
 import './mobile.css'
-import { languageKey, LanguageContext, savedLanguage, translate, useLanguage, type UiLanguage } from './locale'
+import { languageKey, LanguageContext, pieceNames, savedLanguage, translate, useLanguage, type UiLanguage } from './locale'
 
 const glyphs: Record<string,string> = {k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'}
 
@@ -98,7 +98,9 @@ function ChessMind({ onLanguageChange }: { onLanguageChange: (language: UiLangua
   async function analyze(){const id=++request.current;setLoading(true);setError(null);try{const result=await analyzePosition(game.fen());if(id===request.current)setAnalysis(result)}catch{if(id===request.current)setError('analysis')}finally{if(id===request.current)setLoading(false)}}
   async function copy(){try{await navigator.clipboard.writeText(game.fen());setCopied(true)}catch{setError('copy')}}
   const status=game.isCheckmate()?t('Мат', 'Мат', 'Checkmate'):game.isDraw()?t("Ничья", "Тең ойын", "Draw"):game.isCheck()?t('Шах', 'Шах', 'Check'):t("Партия идёт", "Партия жалғасуда", "Game in progress")
-  return <div className={mode === 'review' ? 'app app--review' : 'app'}><aside className="sidebar">
+  return <div className={mode === 'review' ? 'app app--review' : 'app'}>
+    <a className="skip-link" href="#practice-heading">{t('Перейти к содержимому', 'Негізгі мазмұнға өту', 'Skip to content')}</a>
+    <aside className="sidebar">
     <a className="brand" href="./" aria-label="ChessMind AI"><BrainCircuit size={27}/>chessmind<span>AI</span></a>
     <nav className="side-nav" aria-label={t("Разделы", "Бөлімдер", "Sections")}>
       <button aria-pressed={mode === 'review'} onClick={() => setMode('review')}><Sparkles size={18}/>{t("Разбор PGN", "PGN талдау", "PGN review")}</button>
@@ -124,7 +126,7 @@ function ChessMind({ onLanguageChange }: { onLanguageChange: (language: UiLangua
     <div hidden={mode!=='review'}><GameReview visible={mode==='review'} pgn={reviewPgn} onPgnChange={setReviewPgn} importOpen={importOpen} onImportOpenChange={setImportOpen} onPractice={practicePosition}/></div>
     <div className="workspace" hidden={mode!=='practice'}><section className="board-panel" aria-label={t("Шахматная доска", "Шахмат тақтасы", "Chessboard")}>
       <div className="player"><b>♚</b><div>{flipped?t("Белые фигуры", "Ақ фигуралар", "White pieces"):t("Чёрные фигуры", "Қара фигуралар", "Black pieces")}<small>{t('Игра на одной доске', 'Бір тақтадағы ойын', "Play on one board")}</small></div><span>{status}</span></div>
-      <div className="board">{ranks.flatMap((rank,ri)=>[...files].map((file,fi)=>{const square=`${file}${rank}` as Square,piece=game.get(square);return <button key={square} aria-label={`${square}${piece?` ${piece.color==='w'?t("белые", "ақтар", "white"):t("чёрные", "қаралар", "black")} ${piece.type}`:''}`} aria-pressed={selected===square} disabled={promotion.length > 0} onClick={()=>click(square)} className={`square ${(file.charCodeAt(0)-97+rank)%2===0?'light':'dark'} ${selected===square?'selected':''} ${last?.from===square||last?.to===square?'last':''}`}>
+      <div className="board">{ranks.flatMap((rank,ri)=>[...files].map((file,fi)=>{const square=`${file}${rank}` as Square,piece=game.get(square);return <button key={square} aria-label={`${square}${piece?` ${piece.color==='w'?t("белые", "ақтар", "white"):t("чёрные", "қаралар", "black")} ${pieceNames[language][piece.type]}`:''}`} aria-pressed={selected===square} disabled={promotion.length > 0} onClick={()=>click(square)} className={`square ${(file.charCodeAt(0)-97+rank)%2===0?'light':'dark'} ${selected===square?'selected':''} ${last?.from===square||last?.to===square?'last':''}`}>
         {fi===0&&<span className="rank">{rank}</span>}{ri===7&&<span className="file">{file}</span>}{piece&&<span className={`piece ${piece.color==='w'?'white':'black'}`}>{glyphs[piece.type]}</span>}{targets.includes(square)&&<span className={piece?'capture':'target'}/>}</button>}))}</div>
       <div className="player bottom"><b className="white-icon">♚</b><div>{flipped?t("Чёрные фигуры", "Қара фигуралар", "Black pieces"):t("Белые фигуры", "Ақ фигуралар", "White pieces")}<small>{game.isGameOver()?t("Партия завершена", "Партия аяқталды", "Game over"):game.turn() === 'w' ? t('Ход белых', 'Ақтардың кезегі', "White to move") : t('Ход чёрных', 'Қаралардың кезегі', "Black to move")}</small></div><i/></div>
       <div className="tools"><button disabled={!history.length} onClick={()=>update(replay(history.slice(0,-1)))}><ArrowLeft size={16}/>{t("Отменить", "Болдырмау", "Undo")}</button><button onClick={()=>setFlipped(!flipped)}><ArrowDownUp size={16}/>{t("Перевернуть", "Тақтаны аудару", "Flip board")}</button><button onClick={()=>update(new Chess())}><RotateCcw size={16}/>{t("Новая партия", "Жаңа партия", "New game")}</button></div>

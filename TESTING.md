@@ -64,6 +64,21 @@ The script uses the real frontend HTTP client through `http://localhost:5173/api
 
 This is an HTTP integration check, not a browser automation test. With a configured LLM, explanation requests may call the provider.
 
+## Browser regression checks
+
+With both servers running, set `CHROME_PATH` to Chrome or Edge and run:
+
+```powershell
+node scripts/check-browser.mjs
+node scripts/check-mobile.mjs
+node scripts/check-board-fit.mjs
+```
+
+These cover PGN upload and review, legal variations, keyboard entry, language switching,
+typed and dictated commands, and board fit for short and long games. The microphone
+and speech playback are simulated in the browser tests. The mobile check uses
+touch emulation.
+
 ## Manual checks
 
 - Upload the example and navigate through every move.
@@ -80,5 +95,5 @@ This is an HTTP integration check, not a browser automation test. With a configu
 - Test real LLM credentials and provider responses.
 - Review explanation quality against engine facts.
 - Check more games, including custom start positions and special moves.
-- Perform systematic browser and keyboard-accessibility checks.
+- Verify on physical phones and with a screen reader.
 - Add position-chat and AI evaluation checks when those features are implemented.

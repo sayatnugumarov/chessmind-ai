@@ -96,21 +96,23 @@ node --experimental-strip-types scripts/check-integration.mjs
 
 Эта проверка загружает короткую партию, запускает настоящий Stockfish, получает объяснения и проверяет ошибку неправильного PGN. Если ключ ИИ не настроен, используется шаблонное объяснение.
 
-## Review controls on the frontend branch
+## Review controls
 
 Use the language selector beside the page title to switch between Russian, Kazakh, and English.
-The browser remembers the interface language. The coach displays explanations in
-the language configured on the server and accepts Russian voice commands.
+The browser remembers the selection. The coach can explain moves in Russian and English.
+The Kazakh interface shows Russian server explanations with a language notice.
 
 Choose a PGN file or paste the game notation, then click **Загрузить PGN**. To try the
 interface before starting the server, click **Открыть демо без сервера**. Select a move
 and use **До хода** and **После хода** to compare positions. With keyboard focus on
-the board, use the arrow keys to move through the game. After requesting an explanation,
-click a move in an engine line to see the resulting position.
+the board, use the arrow keys to move through the game. The first Tab on the page offers
+a shortcut to the main content. After analyzing the game, select a move to see its
+engine lines and click any move in a line to show that position.
 
-Open **Спросить о ходе голосом или текстом** to type a supported command or dictate it in a browser that provides
-speech recognition and grants microphone access. Review the transcription before submitting.
-Examples include **ход 2 чёрных**, **следующая ошибка**, and **что если Nc3?**. The last
+Open **Спросить о ходе голосом или текстом** to type a command in Russian, Kazakh, or
+English. Dictation uses the selected language when the browser provides speech
+recognition and has microphone access. Review the transcription before submitting.
+Try **ход 2 чёрных**, **келесі қате**, or **what if Nc3?**. The last
 example checks a legal alternative from before the selected move using the existing
 Stockfish-backed review API. **Проверить свою оценку позиции** checks a square for
 attacks, defenses, or occupancy using the position before the move.

@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Square, Volume2 } from 'lucide-react'
 import { speechSentences } from './speech'
-import { useLanguage, type UiLanguage } from './locale'
+import { speechLocale, useLanguage, type UiLanguage } from './locale'
 import './narration.css'
 
 type Language = UiLanguage
-const speechLocale = { ru: 'ru-RU', kk: 'kk-KZ', en: 'en-US' }
 type Settings = { rate: number; voices: Partial<Record<Language, string>> }
 type Playback = {
   utterances: SpeechSynthesisUtterance[]

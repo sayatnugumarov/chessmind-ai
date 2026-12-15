@@ -5,7 +5,7 @@ import { api, coachLanguage, apiErrorMessage, formatEvaluation, type Explanation
 import { coachAction } from './coachCommands'
 import { demoGame, demoNotes } from './demo'
 import { Narration } from './Narration'
-import { useLanguage, type UiLanguage } from './locale'
+import { speechLocale, useLanguage, type UiLanguage } from './locale'
 import './voice-coach.css'
 
 interface Recognition {
@@ -27,11 +27,13 @@ type Props = {
   disabled: boolean
 }
 
+type Answer = { text: string; language: UiLanguage; russianExplanation?: string }
+
 export function VoiceCoach({ game, ply, review, explanation, onSelect, onVariation, disabled }: Props) {
   const { language, t } = useLanguage()
   const [input, setInput] = useState('')
-  const [answer, setAnswer] = useState<{ text: string; language: UiLanguage } | null>(null)
-  const visibleAnswer = answer?.language === language ? answer.text : ''
+  const [answer, setAnswer] = useState<Answer | null>(null)
+  const visibleAnswer = answer?.language === language ? answer : null
   const [variation, setVariation] = useState<ReviewVariation | null>(null)
   const [pending, setPending] = useState(false)
   const [listening, setListening] = useState(false)
@@ -54,12 +56,23 @@ export function VoiceCoach({ game, ply, review, explanation, onSelect, onVariati
     }
   }, [])
 
+  useEffect(() => {
+    const mic = recording.current
+    if (mic) {
+      recording.current = null
+      mic.onend = mic.onerror = mic.onresult = null
+      mic.abort()
+      setListening(false)
+    }
+    setMicError('')
+  }, [language])
+
   function dictate() {
     if (recording.current) { recording.current.abort(); return }
     if (!SpeechInput) return
     setMicError('')
     const mic = new SpeechInput()
-    mic.lang = 'ru-RU'
+    mic.lang = speechLocale[language]
     mic.onresult = event => { const text = event.results[0]?.[0]?.transcript; if (text) setInput(text) }
     mic.onend = () => { recording.current = null; setListening(false) }
     mic.onerror = e => {
@@ -80,9 +93,9 @@ export function VoiceCoach({ game, ply, review, explanation, onSelect, onVariati
     setAnswer(null)
     setVariation(null)
     setPending(true)
-    const respond = (text: string) => setAnswer({ text, language })
+    const respond = (text: string, russianExplanation?: string) => setAnswer({ text, language, russianExplanation })
     try {
-      const action = coachAction(input, game, ply, review)
+      const action = coachAction(input, game, ply, review, language)
       if (action.kind === 'navigate') { onSelect(action.ply); return }
       if (action.kind === 'answer') { respond(action.text); return }
       if (action.kind === 'variation') {
@@ -99,7 +112,10 @@ export function VoiceCoach({ game, ply, review, explanation, onSelect, onVariati
         const reply = result.facts.reply_line?.moves_san ?? []
         setVariation({ ...alternative, moves: [action.san, ...reply], evaluation: result.facts.eval_after })
         const line = reply.join(' → ')
-        respond(`${t('Вариант', 'Нұсқа', "Variation")} ${action.san}. ${t('Оценка для белых', 'Ақтардың бағасы', "Evaluation for White")}: ${formatEvaluation(result.facts.eval_after, language)}. ${result.explanation}${line ? ` ${t('Продолжение', 'Жалғасы', "Continuation")}: ${line}.` : ''}`)
+        const summary = `${t('Вариант', 'Нұсқа', 'Variation')} ${action.san}. ${t('Оценка для белых', 'Ақтардың бағасы', 'Evaluation for White')}: ${formatEvaluation(result.facts.eval_after, language)}.`
+        const continuation = line ? ` ${t('Продолжение', 'Жалғасы', 'Continuation')}: ${line}.` : ''
+        if (language === 'kk') respond(`${summary}${continuation} Түсіндірме орыс тілінде беріледі.`, result.explanation)
+        else respond(`${summary} ${result.explanation}${continuation}`)
         return
       }
       if (!ply) { respond(t("Выберите сыгранный ход для объяснения.", "Түсіндіру үшін жасалған жүрісті таңдаңыз.", "Select a played move to explain it.")); return }
@@ -111,8 +127,10 @@ export function VoiceCoach({ game, ply, review, explanation, onSelect, onVariati
       if (action.kind === 'best' && best) { respond(t(`Лучший ход по анализу Stockfish: ${best}.`, `Stockfish ұсынған үздік жүріс: ${best}.`, `Stockfish best move: ${best}.`)); return }
       const data = explanation ?? await api.explain(game.game_id, ply, coachLanguage(language), controller.signal)
       if (request !== generation.current) return
-      if (action.kind === 'explain') respond(data.explanation)
-      else {
+      if (action.kind === 'explain') {
+        if (language === 'kk') respond('Түсіндірме орыс тілінде беріледі.', data.explanation)
+        else respond(data.explanation)
+      } else {
         const line = data.facts.best_lines[0]?.moves_san.join(' → ')
         respond(line ? t(`Лучший вариант по анализу Stockfish: ${line}.`, `Stockfish ұсынған үздік нұсқа: ${line}.`, `Stockfish best line: ${line}.`) : t("Движок не вернул вариант для этой позиции.", "Қозғалтқыш бұл позицияға нұсқа ұсынбады.", "The engine returned no line for this position."))
       }
@@ -127,7 +145,8 @@ export function VoiceCoach({ game, ply, review, explanation, onSelect, onVariati
     <h3>{t("Спросить о ходе", "Жүріс туралы сұрау", "Ask about a move")}</h3>
     <form onSubmit={ask}>
       <label htmlFor="coach-question">{t("Команда или вопрос", "Пәрмен немесе сұрақ", "Command or question")}</label>
-      <input id="coach-question" value={input} onChange={event => setInput(event.target.value)} maxLength={300} placeholder={t('Что если конь на f3?', 'Мысалы: что если Nf3?', "Try: что если Nf3?")} autoComplete="off"/>
+      <input id="coach-question" value={input} onChange={event => setInput(event.target.value)} maxLength={300}
+        placeholder={t('Что если Nf3?', 'Nf3 жүрсем не болады?', 'What if Nf3?')} autoComplete="off"/>
       <div className="pgn-actions">
         {SpeechInput && <button type="button" className="secondary" onClick={dictate} disabled={disabled || pending} aria-pressed={listening}>{listening ? <MicOff size={16}/> : <Mic size={16}/>} {listening ? t("Отменить запись", "Жазуды тоқтату", "Stop recording") : t("Диктовать", "Дауыспен енгізу", "Dictate")}</button>}
         <button className="analyze" type="submit" disabled={disabled || pending || listening || !input.trim()}>{pending ? t("Проверяем…", "Тексеріп жатырмыз…", "Checking…") : t("Выполнить", "Орындау", "Run")}</button>
@@ -136,11 +155,22 @@ export function VoiceCoach({ game, ply, review, explanation, onSelect, onVariati
       {micError && <p role="status">{micError}</p>}
     </form>
     <details><summary>{t("Какие команды доступны?", "Қандай пәрмендер бар?", "Which commands are supported?")}</summary>
-      {language !== 'ru' && <p>{t('Команды доступны на русском языке.', 'Бұл бөлім пернетақта мен микрофон арқылы орысша пәрмендерді қабылдайды.', 'Type or speak these commands in Russian.')}</p>}
-      <p lang="ru">«Назад», «вперёд», «ход 2 чёрных», «где я потерял ферзя?», «следующая ошибка», «объясни ход», «лучший ход». Чтобы проверить позицию после выбранного хода, спросите «кто защищает e4?» или «кто атакует e4?».</p>
-      <p lang="ru">«Что если Nf3?» проверяет альтернативу из позиции перед выбранным ходом. Можно ввести координаты, например g1f3.</p>
+      <p>{t(
+        '«Назад», «вперёд», «ход 2 чёрных», «где я потерял ферзя?», «следующая ошибка», «объясни ход», «лучший ход». Чтобы проверить позицию после хода, спросите «кто защищает e4?» или «кто атакует e4?».',
+        '«Артқа», «алға», «2-жүріс қаралар», «уәзірді қайда жоғалттым?», «келесі қате», «жүрісті түсіндір», «үздік жүріс». Жүрістен кейінгі позицияны тексеру үшін «e4 шаршысын кім қорғайды?» немесе «e4 шаршысына кім шабуылдайды?» деп сұраңыз.',
+        'Try “back”, “next move”, “move 2 black”, “where did I lose my queen?”, “next mistake”, “explain the move”, or “best move”. Ask “who defends e4?” or “who attacks e4?” to check the position after the move.'
+      )}</p>
+      <p>{t(
+        '«Что если Nf3?» проверяет альтернативу из позиции перед выбранным ходом. Можно ввести координаты, например g1f3.',
+        '«Nf3 жүрсем не болады?» деген пәрмен таңдалған жүріске дейінгі позицияда баламаны тексереді. g1f3 сияқты координаттарды да енгізуге болады.',
+        '“What if Nf3?” tests an alternative from before the selected move. You can also enter coordinates such as g1f3.'
+      )}</p>
     </details>
-    {visibleAnswer && <div className="result"><p aria-live="polite">{visibleAnswer}</p>{variation && <button type="button" className="secondary" onClick={() => onVariation(variation)}>{t("Показать вариант на доске", "Нұсқаны тақтада көрсету", "Show variation on board")}</button>}
-      <Narration key={visibleAnswer} text={visibleAnswer}/></div>}
+    {visibleAnswer && <div className="result" aria-live="polite">
+      <p>{visibleAnswer.text}</p>
+      {visibleAnswer.russianExplanation && <p lang="ru">{visibleAnswer.russianExplanation}</p>}
+      {variation && <button type="button" className="secondary" onClick={() => onVariation(variation)}>{t("Показать вариант на доске", "Нұсқаны тақтада көрсету", "Show variation on board")}</button>}
+      <Narration text={visibleAnswer.russianExplanation ?? visibleAnswer.text} textLanguage={visibleAnswer.russianExplanation ? 'ru' : language}/>
+    </div>}
   </section>
 }

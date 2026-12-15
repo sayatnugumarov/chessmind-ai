@@ -1,6 +1,7 @@
 # Demonstration guide
 
-Use the `integration` branch and start both servers using [SETUP.md](SETUP.md). This demonstration works without an LLM key by using factual template explanations.
+Use the current `main` checkout and start both servers using [README.md](README.md).
+The demonstration works without an LLM key by using factual template explanations.
 
 ## Preparation
 
@@ -39,11 +40,19 @@ Exact numerical scores can vary with engine version and search time. Focus on th
 
 ### 4. Explain
 
-Select `2. g4`, then `Объяснить выбранный ход` (explain selected move). Show the explanation and lines. If `llm_used` is false, explain that the server is presenting a template from engine facts.
+Select `2. g4`. Open `Qh4#` from the engine reply line to show the mating position on the board.
+Then click `После хода` and `Объяснить выбранный ход` (explain selected move). If `llm_used`
+is false, explain that the server is presenting a template from engine facts.
 
 Select `2... Qh4#` and request its explanation. The played mating move must remain the best move, and the absence of a continuation must not crash the interface.
 
-### 5. Show error handling
+### 5. Show language and voice controls
+
+Switch to English beside the page title and request the explanation again. Play it aloud,
+then type `back` or `move 2 black` in the voice coach. Switch to Kazakh and try
+`2-жүріс қаралар`. Only use live dictation when the browser supports the selected language.
+
+### 6. Show error handling
 
 Enter `1. Ke3` and upload. The backend should reject the illegal PGN with HTTP 422 and the frontend should display an error. Reload the valid example afterward.
 
@@ -52,6 +61,8 @@ Enter `1. Ke3` and upload. The backend should reject the illegal PGN with HTTP 4
 - Stockfish evaluates; the coach explains supplied evidence.
 - Restarting the server clears uploaded games, so re-upload is expected.
 - The independent practice board's hints are demonstrations.
-- Position chat, voice features, and comparative AI evaluation remain planned.
+- The coach handles the commands shown in the review panel.
+- [The evaluation results](eval/RESULTS.md) compare Russian explanations with and without Stockfish evidence.
 
-For a deadline demonstration, rehearse once and keep a backup screen recording. No recording is included in this repository checkpoint.
+For the defense, rehearse the live walkthrough in about five minutes and record a
+two- to three-minute backup from the version agreed with the instructor.

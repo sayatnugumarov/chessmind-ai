@@ -4,7 +4,7 @@ import { Chess, type Square } from 'chess.js'
 import { ArrowDownUp, ChevronLeft, ChevronRight } from 'lucide-react'
 import { formatEvaluation, type Evaluation, type EngineFacts, type Game, type GameMove, type ReviewedMove } from './api'
 import { EvaluationBar } from './EvaluationBar'
-import { useLanguage } from './locale'
+import { pieceNames, useLanguage } from './locale'
 import './review-board.css'
 
 const glyphs: Record<string, string> = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }
@@ -81,10 +81,7 @@ interface Props {
 
 export function ReviewBoard({ game, move, reviewed, initialEvaluation, ply, facts, hypothetical, variationSlot, disabled, flipped, onFlip, onSelect, onPractice }: Props) {
   const { language, t } = useLanguage()
-  const names = {
-    k: t('король', 'патша', "king"), q: t('ферзь', 'уәзір', "queen"), r: t('ладья', 'тура', "rook"),
-    b: t('слон', 'піл', "bishop"), n: t('конь', 'ат', "knight"), p: t('пешка', 'пешке', "pawn")
-  }
+  const names = pieceNames[language]
   const [showArrows, setShowArrows] = useState(() => {
     try { return localStorage.getItem(arrowPreference) !== 'off' } catch { return true }
   })
