@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { api, ApiError, formatEvaluation } from '../src/api.ts'
+import { api, ApiError, coachLanguage, formatEvaluation } from '../src/api.ts'
 
 const calls = []
 let response = { status: 200, data: { status: 'ok', engine: true, llm_configured: false } }
@@ -17,8 +17,14 @@ await api.analyze('test')
 assert.equal(calls.at(-1).url, '/api/games/test/analyze')
 assert.deepEqual(JSON.parse(calls.at(-1).options.body), { time_limit: 0.1 })
 response.data = { explanation: 'Template', llm_used: false, error: 'Not configured' }
-assert.equal((await api.explain('test', 9)).llm_used, false)
-assert.deepEqual(JSON.parse(calls.at(-1).options.body), { game_id: 'test', ply: 9 })
+assert.equal((await api.explain('test', 9, 'ru')).llm_used, false)
+assert.deepEqual(JSON.parse(calls.at(-1).options.body), { game_id: 'test', ply: 9, language: 'ru' })
+const signal = new AbortController().signal
+await api.explain('test', 9, 'en', signal)
+assert.deepEqual(JSON.parse(calls.at(-1).options.body), { game_id: 'test', ply: 9, language: 'en' })
+assert.equal(calls.at(-1).options.signal, signal)
+assert.equal(coachLanguage('en'), 'en')
+assert.equal(coachLanguage('kk'), 'ru')
 for (const status of [404, 422, 503]) {
   response = { status, data: { detail: 'Invalid input or unavailable engine' } }
   await assert.rejects(() => api.upload('bad'), e => e instanceof ApiError && e.status === status && e.message.length > 0)

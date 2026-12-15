@@ -9,6 +9,9 @@ export type Review = { game_id: string; time_limit: number; moves: ReviewedMove[
 type Line = { eval: Evaluation; moves_san: string[] }
 export type EngineFacts = Explanation['facts']
 export type Explanation = { game_id: string; ply: number; explanation: string; llm_used: boolean; error: string | null; facts: { fen_before: string; played_san: string; classification: Classification; cp_loss: number; eval_before: Evaluation; eval_after: Evaluation; best_lines: Line[]; reply_line: Line | null } }
+// The coach writes in Russian or English; the Kazakh interface gets Russian explanations.
+export type CoachLanguage = 'ru' | 'en'
+export const coachLanguage = (language: UiLanguage): CoachLanguage => language === 'en' ? 'en' : 'ru'
 export class ApiError extends Error {
   status: number
   constructor(status: number, message: string) { super(message); this.status = status }
@@ -29,7 +32,7 @@ export const api = {
   health: () => request<{ status: string; engine: boolean; llm_configured: boolean }>('/health', undefined, AbortSignal.timeout(4000)),
   upload: (pgn: string, signal?: AbortSignal) => request<Game>('/games', { pgn }, signal),
   analyze: (id: string, signal?: AbortSignal) => request<Review>(`/games/${encodeURIComponent(id)}/analyze`, { time_limit: 0.1 }, signal),
-  explain: (id: string, ply: number, signal?: AbortSignal) => request<Explanation>('/explain', { game_id: id, ply }, signal),
+  explain: (id: string, ply: number, language: CoachLanguage, signal?: AbortSignal) => request<Explanation>('/explain', { game_id: id, ply, language }, signal),
   // Engine variations for one move without the AI text: loaded automatically when a move is selected.
   lines: (id: string, ply: number, signal?: AbortSignal) => request<EngineFacts>('/lines', { game_id: id, ply }, signal),
 }
@@ -55,6 +58,7 @@ export function apiErrorMessage(error: unknown, language: UiLanguage) {
       if (error.status === 404) return 'Game not found. Load the PGN again.'
       if (error.status === 422) return 'Invalid input. Check the PGN.'
       if (error.status === 503) return 'The chess engine is unavailable.'
+      if (error.status === 429) return 'Too many explanations in one hour. Please try again later.'
     }
     return 'The request could not be completed.'
   }

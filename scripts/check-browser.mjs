@@ -367,8 +367,37 @@ try {
     .getByRole('button', { name: 'Qh4#', exact: true }).click()
   await board.getByRole('img', { name: 'h4, black, queen', exact: true }).waitFor()
   assert.equal(await review.getByRole('meter', { name: 'Position evaluation' }).getAttribute('aria-valuetext'), 'Checkmate. Black wins')
+  const asked = []
+  await page.route('**/api/explain', route => {
+    const body = route.request().postDataJSON()
+    asked.push(body.language)
+    return route.fulfill({ json: {
+      game_id: body.game_id, ply: body.ply, llm_used: true, error: null,
+      explanation: body.language === 'en' ? 'Stub explanation in English.' : 'Учебное объяснение.',
+      facts: { fen_before: '', played_san: 'g4', classification: 'blunder', cp_loss: 900,
+        eval_before: { cp: -80, mate: null }, eval_after: { cp: -10000, mate: -1 }, best_lines: [], reply_line: null },
+    } })
+  })
+  await button('Explain selected move').click()
+  await review.getByText('Stub explanation in English.').waitFor()
+  await page.getByText('Ask about a move by voice or text', { exact: true }).click()
+  await page.getByLabel('Command or question').fill('объясни ход')
+  await button('Run').click()
+  const voiceAnswer = review.locator('.voice-coach .result p[aria-live]')
+  assert.equal(await voiceAnswer.innerText(), 'Stub explanation in English.')
   await englishLanguageSelect.selectOption('ru')
   await page.getByRole('heading', { name: 'Разбор партии', level: 1 }).waitFor()
+  // The English text is hidden in the Russian interface; "Объяснить" asks for Russian.
+  assert.equal(await review.locator('.coach-text').count(), 0)
+  assert.equal(await voiceAnswer.count(), 0)
+  assert.equal(await page.getByLabel('Команда или вопрос').inputValue(), 'объясни ход')
+  await page.getByRole('combobox', { name: 'Язык сайта' }).selectOption('en')
+  assert.equal(await voiceAnswer.innerText(), 'Stub explanation in English.')
+  await englishLanguageSelect.selectOption('ru')
+  await button('Объяснить выбранный ход').click()
+  await review.getByText('Учебное объяснение.').waitFor()
+  assert.deepEqual(asked, ['en', 'ru'])
+  await page.unroute('**/api/explain')
   await board.getByRole('img', { name: 'h4, чёрные, ферзь', exact: true }).waitFor()
   assert.deepEqual(errors, [])
   console.log('PASS: demo, real Stockfish, timeline, voice controls, board arrows, compact review without scrolling, sticky board, evaluation bar, hypothetical board preview, session recovery, request cancellation, history filters, report export, FEN, promotions, mobile layout and language switching')
