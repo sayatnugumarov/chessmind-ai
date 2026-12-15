@@ -197,7 +197,57 @@ the visual alignment only. Show the compact score on the rail and keep the exact
 in the meter's accessible text. Reserve space for the empty rail so the board stays
 in place when analysis arrives.
 
-## Where the agent was wrong, and how we noticed (backend, Claude Code)
+## D20 — Pieces are sized from the board, not from the screen (2026-12-14)
+After D18 the board's size depends on the viewport *height* (it must fit without scrolling), but pieces
+were still sized from the viewport *width* (`vw`, and a fixed 62 px above 1500 px). On laptops with
+125–150% display scaling (e.g. 1536×730 CSS px) the board got 460 px while its squares needed 496 px,
+so the h-file and rank 1 were cut off; zooming the browser to 90% hid the problem, which is how it was
+noticed. Fix: the board is a CSS size container, pieces are 78% of a square in container units, and grid
+tracks are `minmax(0, 1fr)` so content can never push the board wider than its box.
+`scripts/check-board-fit.mjs` checks 12 screen sizes and fails on the old CSS.
+
+## D21 — The evaluation chart shows the whole game inside its card (2026-12-14)
+With a real 44-move game (88 half-moves) the chart's 38 px bars made the page ~4,400 px wide and pushed the
+board off screen; the 4-move demo game never showed it. The chart card is now limited to the right panel and
+the bars shrink to fit (min 3 px), so the whole game is one overview on laptops (≥1280 px); smaller screens
+scroll inside the card, never the page. Kept rather than removed: it is the only whole-game overview (where
+the advantage swung), which matters for real games. `scripts/check-board-fit.mjs` covers long games.
+
+## D22 — Variations for every move, without the AI (2026-12-14)
+Variations used to arrive only with the AI explanation, so a player saw "what was better" only after
+asking the LLM. `POST /api/lines` returns the Stockfish facts for one move (best lines, reply, mate squares)
+with no LLM call and no rate limit; the frontend loads it whenever a move is selected. Facts are cached
+per ply and `/explain` reuses them, so the board's variations and the AI's text describe the same lines.
+While a line is previewed, the evaluation bar shows that line's score instead of going empty.
+**Trade-off:** each newly selected move costs ~1 s of Stockfish time on the server (cached afterwards).
+
+## D23 — Russian, Kazakh, and English interface (2026-12-15)
+
+The page title includes a native language selector. React context updates both
+workspaces without reloading the page, and local storage restores the selection.
+Keep stable variation IDs so changing the displayed label preserves the open line.
+Local hints, demo text and report labels use the selected language. Live
+explanations use the server's configured language and command recognition uses
+Russian.
+
+## D24 — Phone layout (2026-12-15)
+
+Phones keep the same one-column page; `src/mobile.css` only enlarges tap targets
+to 44 px, hides the arrow-key hint on touch screens and limits the board to the
+screen height when the phone is held sideways. Moves are listed below the board,
+so picking one scrolls the board back into view. A separate phone interface was
+not worth a second layout to maintain. `scripts/check-mobile.mjs` guards this.
+
+## D25 — Coach explanations in English (2026-12-15)
+
+`/api/explain` takes an optional `language` (`ru` or `en`) and caches per move and
+language; the interface sends its own language and hides an explanation written in
+the other one. Kazakh was left out: there is no checked template or model quality
+test for it, and many browsers have no Kazakh voice, so the Kazakh interface gets
+Russian explanations. The AI evaluation was run on Russian answers only; its numbers
+do not describe English quality. Voice commands are still Russian only.
+
+## Where the agent was wrong, and how we noticed (Claude Code)
 
 | # | What the agent did wrong | How it was noticed | Fix |
 |---|---|---|---|
@@ -212,6 +262,10 @@ in place when analysis arrives.
 | 9 | Three evaluation grading bugs (missed slang "блут", mate-in-2 not counted, regrade used new engine lines) | Reading flagged answers by hand; an implausible number change after a fix | Fixed, fresh full run (D16) |
 | 10 | Kept working on `integration` instead of the planned `backend` branch without pointing out the drift | The team asked why `backend` was unused | Short task branches + pull requests for the remaining work |
 | 11 | Added `Co-Authored-By: Claude` lines to commits, which made "Claude" a GitHub contributor | Seen on GitHub's contributors page | History rewritten with backups; attribution turned off in settings |
+| 12 | Sized the chess pieces from the screen width while the board was sized from the screen height, so on laptops with 125–150% display scaling the h-file and rank 1 were cut off; the 4-move demo and a 100% desktop window never showed it | Sayat's screenshot: wrong at 100% browser zoom, fine at 90% | Pieces sized from the board itself; `check-board-fit.mjs` checks 12 sizes and fails on the old CSS (D20) |
+| 13 | Gave the evaluation chart fixed 38 px bars, so a real 88-half-move game made the page about 4,400 px wide; only the 4-move demo had been tried | Sayat's screenshot of a 50-move game widening the page | Bars shrink to fit the card; the long-game check fails on the old CSS (D21) |
+| 14 | In the variations PR the evaluation bar kept "mate in 1" on the final Qh4# position and on a hypothetical "what if" move (the agent's own browser check even expected that), and Explain reset an open variation preview | Daryn's agent, testing the PR in a browser (agent-logs, Dec 14) | Fixed in the same PR; the browser check now asserts all three cases (D22) |
+| 15 | Chose Hugging Face Spaces as free hosting (D17) from memory; Docker Spaces now need a paid plan | A web search on Dec 15, when the team asked about testing on a phone | Deployment dropped (optional for the course); the local setup stays the main one |
 
 Pattern: unit tests with fakes passed in almost every case; the errors were found by **running the real
 thing** (engine, LLM, browser) and **reading the output**, not by more tests of the same kind.

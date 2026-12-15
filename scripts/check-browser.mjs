@@ -105,6 +105,10 @@ try {
   const timeline = page.getByRole('region', { name: 'Оценка партии' })
   await timeline.waitFor()
   assert.equal(await timeline.getByRole('button').count(), 5)
+  const graphBox = await timeline.boundingBox()
+  const boardBox = await board.boundingBox()
+  assert.ok(graphBox.x >= boardBox.x + boardBox.width, 'The chart belongs in the right analysis column')
+  assert.ok(graphBox.height < 90, 'Game evaluation should fit in a compact strip')
   await page.setViewportSize({ width: 1280, height: 620 })
   const desktopLayout = await review.evaluate(node => {
     const position = node.querySelector('.review-position')
@@ -132,6 +136,7 @@ try {
   await history.getByRole('button', { name: 'Все ходы', exact: true }).click()
   assert.equal(await history.locator('.review-move').count(), 4)
   await timeline.getByRole('button', { name: /^2\. g4,/ }).click()
+  assert.match(await timeline.locator('output').innerText(), /2\. g4/)
   await boardSquare('g4, белые, пешка').waitFor()
   await button('До хода').click()
   await boardSquare('g2, белые, пешка').waitFor()
@@ -170,10 +175,20 @@ try {
   await button('Проверить').click()
   await page.getByText('Да. Поле g4 свободно.').waitFor()
   await page.getByText('Проверить свою оценку позиции', { exact: true }).click()
+  // Variations load as soon as a move is selected (POST /api/lines, no AI), before "Объяснить".
+  await page.locator('.line-preview > div').filter({ hasText: 'Ответ на сыгранный ход' })
+    .getByRole('button', { name: 'Qh4#', exact: true }).waitFor()
+  assert.equal(await review.locator('.coach-text').count(), 0)
+  await page.locator('.line-preview > div').filter({ hasText: 'Ответ на сыгранный ход' })
+    .getByRole('button', { name: 'Qh4#', exact: true }).click()
+  await board.locator('svg[data-kind="variation"]').waitFor()
   await page.setViewportSize({ width: 1366, height: 768 })
   await page.evaluate(() => scrollTo(0, 0))
   await button('Объяснить выбранный ход').click()
   await review.locator('.coach-text').waitFor()
+  // The explanation carries the same lines, so the open variation preview must stay open.
+  assert.equal(await board.locator('svg[data-kind="variation"]').count(), 1)
+  await button('После хода').click()
   const reply = page.locator('.line-preview > div').filter({ hasText: 'Ответ на сыгранный ход' })
   await reply.waitFor()
   const aboveFold = await review.evaluate(node => {
@@ -205,7 +220,10 @@ try {
   await reply.getByRole('button', { name: 'Qh4#', exact: true }).click()
   const blue = board.locator('svg[data-kind="variation"]')
   await blue.waitFor()
-  assert.equal(await meter.count(), 0)
+  // Previewing a line shows its score; Qh4# itself is checkmate, so the bar shows the result.
+  assert.equal(await meter.count(), 1)
+  assert.equal(await meter.locator('.position-evaluation-score').innerText(), '0-1')
+  assert.equal(await meter.getAttribute('aria-valuetext'), 'Мат. Победа чёрных')
   assert.equal(await blue.getAttribute('data-from'), 'd8')
   assert.equal(await blue.getAttribute('data-to'), 'h4')
   await button('После хода').click()
@@ -219,8 +237,9 @@ try {
     const meter = rect('.position-evaluation')
     const coach = rect('.coach-text')
     const variations = rect('.right-panel .line-preview')
+    const graph = rect('.evaluation-timeline')
     return board.bottom <= meter.top && meter.width > meter.height
-      && meter.bottom <= coach.top && coach.bottom <= variations.top
+      && meter.bottom <= coach.top && coach.bottom <= variations.top && variations.bottom <= graph.top
   })
   assert.ok(phone, 'Phone order should be board, evaluation bar, explanation and variations')
   assert.equal(await red.evaluate(svg => getComputedStyle(svg).pointerEvents), 'none')
@@ -239,8 +258,11 @@ try {
   await question.fill('Что если Nc3?')
   await button('Выполнить').click()
   await page.locator('.voice-coach .result').getByText(/Вариант Nc3.+Оценка для белых/s).waitFor()
+  const coachScore = (await page.locator('.voice-coach .result').innerText()).match(/Оценка для белых: ([+−-]?\d+\.\d+)/)[1]
   await button('Показать вариант на доске').click()
   await boardSquare('c3, белые, конь').waitFor()
+  // The bar shows the same engine score as the coach's answer for the hypothetical move.
+  assert.equal(Number((await meter.getAttribute('aria-valuetext')).replace('−', '-')), Number(coachScore.replace('−', '-')))
   assert.equal(await moves.count(), 4)
   await button('После хода').click()
   await boardSquare('g4, белые, пешка').waitFor()
@@ -311,8 +333,74 @@ try {
   assert.equal(await voiceSelect.inputValue(), 'google')
   assert.equal(await speed.inputValue(), '1.05')
   await page.getByRole('checkbox', { name: 'Стрелки' }).check()
+
+  await page.getByRole('combobox', { name: 'Язык сайта' }).selectOption('kk')
+  await page.getByRole('heading', { name: 'Партияны талдау', level: 1 }).waitFor()
+  await board.getByRole('img', { name: 'g4, ақтар, пешке', exact: true }).waitFor()
+  await page.getByText(/g4 жүрісінен кейін ақтар/).waitFor()
+  assert.equal(await page.locator('html').getAttribute('lang'), 'kk')
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Horizontal overflow in Kazakh')
+
+  await button('Еркін тақта').click()
+  await button('Позицияны талдау').click()
+  await page.getByRole('heading', { name: 'Келесі жүрістің жоспарын табыңыз' }).waitFor()
+  await page.reload()
+  const languageSelect = page.getByRole('combobox', { name: 'Сайт тілі' })
+  assert.equal(await languageSelect.inputValue(), 'kk')
+  await page.getByRole('heading', { name: 'Партияны талдау', level: 1 }).waitFor()
+  await languageSelect.selectOption('en')
+  await page.getByRole('heading', { name: 'Game review', level: 1 }).waitFor()
+  await button('Open offline demo').click()
+  await page.getByText(/After g4, White cannot block the diagonal/).waitFor()
+  await page.reload()
+  const englishLanguageSelect = page.getByRole('combobox', { name: 'Site language' })
+  assert.equal(await englishLanguageSelect.inputValue(), 'en')
+  assert.equal(await page.locator('html').getAttribute('lang'), 'en')
+
+  await button('Paste example').click()
+  await button('Load PGN').click()
+  await button('Analyze game').click()
+  const englishChart = page.getByRole('region', { name: 'Game evaluation' })
+  await englishChart.getByRole('button', { name: /^2\. g4,/ }).click()
+  const englishVariations = page.getByRole('region', { name: 'Variations' })
+  await englishVariations.getByText('Reply to the played move', { exact: true }).locator('..')
+    .getByRole('button', { name: 'Qh4#', exact: true }).click()
+  await board.getByRole('img', { name: 'h4, black, queen', exact: true }).waitFor()
+  assert.equal(await review.getByRole('meter', { name: 'Position evaluation' }).getAttribute('aria-valuetext'), 'Checkmate. Black wins')
+  const asked = []
+  await page.route('**/api/explain', route => {
+    const body = route.request().postDataJSON()
+    asked.push(body.language)
+    return route.fulfill({ json: {
+      game_id: body.game_id, ply: body.ply, llm_used: true, error: null,
+      explanation: body.language === 'en' ? 'Stub explanation in English.' : 'Учебное объяснение.',
+      facts: { fen_before: '', played_san: 'g4', classification: 'blunder', cp_loss: 900,
+        eval_before: { cp: -80, mate: null }, eval_after: { cp: -10000, mate: -1 }, best_lines: [], reply_line: null },
+    } })
+  })
+  await button('Explain selected move').click()
+  await review.getByText('Stub explanation in English.').waitFor()
+  await page.getByText('Ask about a move by voice or text', { exact: true }).click()
+  await page.getByLabel('Command or question').fill('объясни ход')
+  await button('Run').click()
+  const voiceAnswer = review.locator('.voice-coach .result p[aria-live]')
+  assert.equal(await voiceAnswer.innerText(), 'Stub explanation in English.')
+  await englishLanguageSelect.selectOption('ru')
+  await page.getByRole('heading', { name: 'Разбор партии', level: 1 }).waitFor()
+  // The English text is hidden in the Russian interface; "Объяснить" asks for Russian.
+  assert.equal(await review.locator('.coach-text').count(), 0)
+  assert.equal(await voiceAnswer.count(), 0)
+  assert.equal(await page.getByLabel('Команда или вопрос').inputValue(), 'объясни ход')
+  await page.getByRole('combobox', { name: 'Язык сайта' }).selectOption('en')
+  assert.equal(await voiceAnswer.innerText(), 'Stub explanation in English.')
+  await englishLanguageSelect.selectOption('ru')
+  await button('Объяснить выбранный ход').click()
+  await review.getByText('Учебное объяснение.').waitFor()
+  assert.deepEqual(asked, ['en', 'ru'])
+  await page.unroute('**/api/explain')
+  await board.getByRole('img', { name: 'h4, чёрные, ферзь', exact: true }).waitFor()
   assert.deepEqual(errors, [])
-  console.log('PASS: demo, real Stockfish, timeline, voice controls, board arrows, compact review without scrolling, sticky board, evaluation bar, hypothetical board preview, session recovery, request cancellation, history filters, report export, FEN, promotions and mobile layout')
+  console.log('PASS: demo, real Stockfish, timeline, voice controls, board arrows, compact review without scrolling, sticky board, evaluation bar, hypothetical board preview, session recovery, request cancellation, history filters, report export, FEN, promotions, mobile layout and language switching')
 } finally {
   await browser.close()
 }

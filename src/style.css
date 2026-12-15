@@ -5,6 +5,30 @@
 .side-nav button { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #c7d4c8; text-align: left; }
 .side-nav button[aria-pressed=true] { background: #334b3a; border-color: #556c52; color: white; }
 .heading { padding-top: 32px; }
+.heading { gap: 12px; }
+.language-switch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding-inline-start: 8px;
+  border: 1px solid #c5d2bb;
+  border-radius: 7px;
+  background: #fcfdf9;
+  color: #344b36;
+}
+.language-switch select {
+  min-block-size: 36px;
+  padding: 4px 6px 4px 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: .8rem;
+  cursor: pointer;
+}
+.language-switch select:focus-visible { outline: 2px solid #846121; outline-offset: 2px; }
 .description, .hint, .result p, .move-facts p, .player small, .section-title > span { color: #53644c; }
 .review-layout, .board-panel, .right-panel { min-width: 0; }
 @media(max-width:950px) {
@@ -31,3 +55,17 @@
 .promotion-options { margin: 10px 0; display: flex; flex-wrap: wrap; gap: 6px; border: 1px solid #c5d2bb; border-radius: 6px; }
 .promotion-options legend { font-size: .82rem; color: #344b36; }
 .practice-position + .promotion-options { margin-top: 12px; }
+
+/* Board sizing that works on every screen (fix for boards cut off on laptops with 125-150% scaling).
+   The board's size depends on the viewport height as well as its width, so pieces must scale with the
+   board itself, not with the viewport: the board is a size container and pieces use container units.
+   minmax(0, 1fr) lets squares shrink below the glyph size instead of pushing the board wider than its
+   box (which overflow:hidden then cut off). Browsers without container units keep the old sizes. */
+.board {
+  container-type: inline-size;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+}
+.board .square { min-width: 0; min-height: 0; overflow: hidden; }
+.board .piece { font-size: calc(100cqi / 8 * 0.78); }
+.board .rank, .board .file { font-size: clamp(7px, 1.6cqi, 11px); }

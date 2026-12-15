@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { formatEvaluation } from './api'
 import type { Game, Review } from './api'
+import { whiteEvaluationShare } from './evaluation'
+import { useLanguage } from './locale'
 import './evaluation-timeline.css'
 
 export function EvaluationTimeline({ game, review, ply, disabled, onSelect }: {
@@ -10,14 +12,15 @@ export function EvaluationTimeline({ game, review, ply, disabled, onSelect }: {
   disabled: boolean
   onSelect: (ply: number) => void
 }) {
+  const { language, t } = useLanguage()
   const moves = new Map(game.moves.map(move => [move.ply, move]))
   const first = review.moves[0]
   const points = first ? [
-    { ply: 0, label: 'Начало партии', value: first.eval_before },
+    { ply: 0, label: t("Начало партии", "Партияның басы", "Starting position"), caption: t("Старт", "Басы", "Start"), value: first.eval_before },
     ...review.moves.map(entry => {
       const move = moves.get(entry.ply)
       const label = move ? `${move.move_number}${move.color === 'white' ? '.' : '…'} ${move.san}` : entry.san
-      return { ply: entry.ply, label, value: entry.eval_after }
+      return { ply: entry.ply, label, caption: entry.san, value: entry.eval_after }
     })
   ] : []
   const critical = new Set(review.critical_moments)
@@ -34,30 +37,32 @@ export function EvaluationTimeline({ game, review, ply, disabled, onSelect }: {
   }, [ply, review])
 
   if (!points.length) return null
+  const selected = points.find(point => point.ply === ply)
 
   return <section className="evaluation-timeline" aria-labelledby="evaluation-title">
-    <h3 id="evaluation-title">Оценка партии</h3>
-    <p>Stockfish. Плюс — перевес белых, минус — чёрных. Точка отмечает критический ход.</p>
-    <div ref={track} className="evaluation-track" role="group" aria-label="Оценки по ходам">
+    <div className="evaluation-heading">
+      <h3 id="evaluation-title">{t("Оценка партии", "Партия бағасы", "Game evaluation")}</h3>
+      {selected && <output aria-live="polite" className="evaluation-selected">
+        {selected.label} <strong>{formatEvaluation(selected.value, language)}</strong>
+      </output>}
+    </div>
+    <div ref={track} className="evaluation-track" role="group" aria-label={t("Оценки по ходам", "Жүрістердің бағалары", "Move evaluations")}>
       {points.map(point => {
-        const cp = point.value.cp
-        const height = Math.min(100, Math.abs(cp) / 8)
-        const score = formatEvaluation(point.value)
-        const label = `${point.label}, ${score}${critical.has(point.ply) ? ', критический ход' : ''}`
+        const balance = (whiteEvaluationShare(point.value) - 50) * 2
+        const height = Math.abs(balance)
+        const score = formatEvaluation(point.value, language)
+        const label = `${point.label}, ${score}${critical.has(point.ply) ? t(", критический ход", ", шешуші жүріс", ", critical move") : ''}`
         return <button key={point.ply} type="button" className="evaluation-step" disabled={disabled}
           aria-pressed={ply === point.ply} aria-label={label} title={label}
           ref={ply === point.ply ? active : null} onClick={() => onSelect(point.ply)}>
           <span className="evaluation-bars" aria-hidden="true">
-            <span className="evaluation-positive">{cp > 0 && <span style={{ height: height + '%' }}/>}</span>
-            <span className="evaluation-negative">{cp < 0 && <span style={{ height: height + '%' }}/>}</span>
+            <span className="evaluation-positive">{balance > 0 && <span style={{ height: height + '%' }}/>}</span>
+            <span className="evaluation-negative">{balance < 0 && <span style={{ height: height + '%' }}/>}</span>
           </span>
-          <span className="evaluation-label">{point.ply === 0 ? '0' : point.label.split(' ')[0]}</span>
+          <span className="evaluation-label">{point.caption}</span>
           {critical.has(point.ply) && <span className="evaluation-critical" aria-hidden="true">●</span>}
         </button>
       })}
     </div>
-    <p className="evaluation-selected" aria-live="polite">
-      {points.filter(point => point.ply === ply).map(point => <span key={point.ply}>{point.label} · {formatEvaluation(point.value)}</span>)}
-    </p>
   </section>
 }

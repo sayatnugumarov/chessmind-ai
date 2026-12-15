@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Square, Volume2 } from 'lucide-react'
 import { speechSentences } from './speech'
+import { useLanguage, type UiLanguage } from './locale'
 import './narration.css'
 
-type Language = 'ru' | 'en'
+type Language = UiLanguage
+const speechLocale = { ru: 'ru-RU', kk: 'kk-KZ', en: 'en-US' }
 type Settings = { rate: number; voices: Partial<Record<Language, string>> }
 type Playback = {
   utterances: SpeechSynthesisUtterance[]
@@ -15,7 +17,7 @@ let settings: Settings = { rate: 0.95, voices: {} }
 try {
   const saved = JSON.parse(localStorage.getItem(settingsKey) ?? '{}')
   if (typeof saved.rate === 'number' && saved.rate >= 0.8 && saved.rate <= 1.2) settings.rate = saved.rate
-  for (const language of ['ru', 'en'] as const) {
+  for (const language of ['ru', 'kk', 'en'] as const) {
     if (typeof saved.voices?.[language] === 'string') settings.voices[language] = saved.voices[language]
   }
 } catch {
@@ -50,13 +52,14 @@ function stopCurrent(failed = false) {
   window.speechSynthesis.cancel()
 }
 
-export function Narration({ text }: { text: string }) {
+export function Narration({ text, textLanguage }: { text: string; textLanguage?: UiLanguage }) {
+  const { t } = useLanguage()
   const [playing, setPlaying] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(false)
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
   const options = useSyncExternalStore(subscribe, getSettings)
   const own = useRef<Playback | null>(null)
-  const language: Language = /[а-яё]/i.test(text) ? 'ru' : 'en'
+  const language: Language = textLanguage ?? (/[әғқңөұүіһ]/i.test(text) ? 'kk' : /[а-яё]/i.test(text) ? 'ru' : 'en')
   const available = voices.filter(voice => voice.lang.toLowerCase().startsWith(language))
   const selected = available.find(voice => voice.voiceURI === options.voices[language])
 
@@ -70,14 +73,14 @@ export function Narration({ text }: { text: string }) {
   }, [])
 
   useEffect(() => {
-    setError('')
+    setError(false)
     return () => {
       if (own.current && current === own.current) stopCurrent()
     }
-  }, [text])
+  }, [text, language])
 
   if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
-    return <p className="hint">Озвучивание недоступно в этом браузере.</p>
+    return <p className="hint">{t("Озвучивание недоступно в этом браузере.", "Бұл браузер мәтінді дыбыстай алмайды.", "This browser does not support speech playback.")}</p>
   }
 
   function toggle() {
@@ -85,12 +88,12 @@ export function Narration({ text }: { text: string }) {
     stopCurrent()
     if (wasPlaying) return
 
-    setError('')
+    setError(false)
     const voice = selected ?? preferredVoice(available)
     const utterances = speechSentences(text, language).map(sentence => {
       const utterance = new SpeechSynthesisUtterance(sentence)
       if (voice) utterance.voice = voice
-      utterance.lang = voice?.lang ?? (language === 'ru' ? 'ru-RU' : 'en-US')
+      utterance.lang = voice?.lang ?? speechLocale[language]
       utterance.rate = options.rate
       return utterance
     })
@@ -103,7 +106,7 @@ export function Narration({ text }: { text: string }) {
         current = null
         own.current = null
         setPlaying(false)
-        if (failed) setError('Не удалось воспроизвести речь. Проверьте доступные голоса браузера.')
+        if (failed) setError(true)
       }
     }
     last.onend = () => playback.finish()
@@ -125,21 +128,21 @@ export function Narration({ text }: { text: string }) {
   return <>
     <button type="button" className="secondary" aria-pressed={playing} onClick={toggle}>
       {playing ? <Square size={16}/> : <Volume2 size={16}/>}
-      {playing ? 'Остановить' : 'Озвучить объяснение'}
+      {playing ? t("Остановить", "Тоқтату", "Stop") : t("Озвучить объяснение", "Түсіндірмені дыбыстау", "Read explanation aloud")}
     </button>
     <details className="narration-settings">
-      <summary>Настройки озвучки</summary>
-      <label>Голос <select value={selected?.voiceURI ?? ''} onChange={event => saveSettings({
+      <summary>{t("Настройки озвучки", "Дыбыстау баптаулары", "Speech settings")}</summary>
+      <label>{t('Голос', 'Дауыс', "Voice")} <select value={selected?.voiceURI ?? ''} onChange={event => saveSettings({
         ...options, voices: { ...options.voices, [language]: event.target.value }
       })}>
-        <option value="">Авто</option>
+        <option value="">{t("Авто", "Авто", "Auto")}</option>
         {available.map(voice => <option key={voice.voiceURI} value={voice.voiceURI}>{voice.name}</option>)}
       </select></label>
-      <label>Скорость <input type="range" min={0.8} max={1.2} step={0.05} value={options.rate}
+      <label>{t('Скорость', 'Жылдамдық', "Speed")} <input type="range" min={0.8} max={1.2} step={0.05} value={options.rate}
         onChange={event => saveSettings({ ...options, rate: event.target.valueAsNumber })}/>
         <span aria-hidden="true">{options.rate.toFixed(2)}×</span>
       </label>
     </details>
-    {error && <p role="status">{error}</p>}
+    {error && <p role="status">{t('Не удалось воспроизвести речь. Проверьте доступные голоса браузера.', 'Мәтін дыбысталмады. Браузерде қолжетімді дауыстарды тексеріңіз.', "Speech playback failed. Check the voices available in your browser.")}</p>}
   </>
 }

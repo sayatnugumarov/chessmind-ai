@@ -81,6 +81,16 @@ class AnalyzeRequest(BaseModel):
 class ExplainRequest(BaseModel):
     game_id: str
     ply: int = Field(..., ge=1)
+    language: Literal["ru", "en"] | None = Field(
+        None, description="Answer language; the server's COACH_LANGUAGE when omitted."
+    )
+
+
+class LinesRequest(BaseModel):
+    """Engine lines for one move, without the AI explanation (fast, no LLM call)."""
+
+    game_id: str
+    ply: int = Field(..., ge=1)
 
 
 class EngineLine(BaseModel):

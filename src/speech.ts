@@ -15,23 +15,37 @@ const english = {
   take: 'takes', from: 'from', promote: 'promoting to',
   short: 'castles kingside', long: 'castles queenside', check: 'check', mate: 'checkmate'
 }
+const kazakh = {
+  files: ['а', 'бэ', 'цэ', 'дэ', 'е', 'эф', 'гэ', 'аш'],
+  ranks: ['бір', 'екі', 'үш', 'төрт', 'бес', 'алты', 'жеті', 'сегіз'],
+  pieces: { K: 'патша', Q: 'уәзір', R: 'тура', B: 'піл', N: 'ат' },
+  promotions: { Q: 'уәзірге', R: 'тураға', B: 'пілге', N: 'атқа' },
+  take: 'алады', from: '', promote: 'айналады',
+  short: 'қысқа рокировка', long: 'ұзын рокировка', check: 'шах', mate: 'мат'
+}
 
 const san = String.raw`(?:O-O(?:-O)?|Kx?[a-h][1-8]|[QRBN](?:[a-h][1-8]|[a-h]|[1-8])?x?[a-h][1-8]|(?:[a-h]x)?[a-h](?:[18]=[QRBN]|[1-8]))[+#]?`
 const token = new RegExp(String.raw`(?<![\p{L}\p{N}_/])(?:[a-h][1-8][a-h][1-8]|${san})(?![\p{L}\p{N}_/+=#])`, 'gu')
 const leadingMove = new RegExp(String.raw`^\s*${san}(?![\p{L}\p{N}_])`, 'u')
+const spokenMateFollows = /^[\s,—–-]+(?:и\s+)?(?:(?:поставил(?:а|и)?|ставит|поставить|это)\s+)?мат(?![\p{L}\p{N}_])/iu
 const stripMarkdown = (text: string) => text.replace(/[*\x60]/g, '')
 
 export function toSpeech(text: string, lang: string): string {
-  const wording = lang.toLowerCase().startsWith('ru') ? russian : english
+  const language = lang.toLowerCase()
+  const wording = language.startsWith('ru') ? russian : language.startsWith('kk') ? kazakh : english
   const file = (letter: string) => wording.files[files.indexOf(letter)]
   const rank = (digit: string) => wording.ranks[Number(digit) - 1]
   const square = (value: string) => [file(value[0]), rank(value[1])].join(' ')
 
-  return stripMarkdown(text).replace(token, notation => {
+  return stripMarkdown(text).replace(token, (notation: string, offset: number, plainText: string) => {
     if (/^[a-h][1-8][a-h][1-8]$/.test(notation)) {
       return square(notation.slice(0, 2)) + ' — ' + square(notation.slice(2))
     }
-    const suffix = notation.endsWith('#') ? wording.mate : notation.endsWith('+') ? wording.check : ''
+    const explicitMate = notation.endsWith('#') && wording === russian &&
+      spokenMateFollows.test(plainText.slice(offset + notation.length))
+    let suffix = ''
+    if (notation.endsWith('#') && !explicitMate) suffix = wording.mate
+    if (notation.endsWith('+')) suffix = wording.check
     const clean = notation.replace(/[+#]$/, '')
     if (clean === 'O-O' || clean === 'O-O-O') {
       return (clean === 'O-O' ? wording.short : wording.long) + (suffix ? ', ' + suffix : '')
@@ -48,12 +62,17 @@ export function toSpeech(text: string, lang: string): string {
     const takes = source.endsWith('x')
     if (takes) source = source.slice(0, -1)
     if (source) {
-      if (piece && Object.hasOwn(wording.pieces, piece)) parts.push(wording.from)
+      if (wording.from && piece && Object.hasOwn(wording.pieces, piece)) parts.push(wording.from)
       parts.push(source.length === 2 ? square(source) : (/^[1-8]$/.test(source) ? rank(source) : file(source)))
     }
-    if (takes) parts.push(wording.take)
+    if (takes && wording !== kazakh) parts.push(wording.take)
     parts.push(square(move.slice(-2)))
-    if (promotion) parts.push(wording.promote, wording.promotions[promotion as keyof typeof wording.promotions])
+    if (takes && wording === kazakh) parts.push(wording.take)
+    if (promotion) {
+      const target = wording.promotions[promotion as keyof typeof wording.promotions]
+      if (wording === kazakh) parts.push(target, wording.promote)
+      else parts.push(wording.promote, target)
+    }
     return parts.join(' ') + (suffix ? ', ' + suffix : '')
   }).replace(/[ \t]*→[ \t]*/g, ' — ')
 }

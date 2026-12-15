@@ -211,3 +211,28 @@ def test_explain_response_includes_mate_squares_for_the_board():
     mate4 = client.post("/api/explain", json={"game_id": gid, "ply": 4}).json()["facts"]["mate"]
     assert mate4["source"] == "played_move" and mate4["fen"] == g.moves[3].fen_after
     assert client.post("/api/explain", json={"game_id": gid, "ply": 1}).json()["facts"]["mate"] is None
+
+
+def test_request_language_overrides_the_default_and_is_cached_separately():
+    llm = FakeLLM()
+    client = TestClient(create_app(engine=scripted_engine(), llm=llm, language="ru"))
+    gid = upload(client)
+
+    def ask(**language):
+        return client.post("/api/explain", json={"game_id": gid, "ply": 6, **language})
+
+    assert ask(language="en").status_code == 200
+    assert "Russian" not in llm.messages[-1][0]["content"]
+    assert "English" in llm.messages[-1][0]["content"]
+    assert '"classification_word_to_use": "blunder"' in llm.messages[-1][1]["content"]
+    ask()  # omitted: the server default, not the cached English answer
+    assert "Russian" in llm.messages[-1][0]["content"]
+    ask(language="en")
+    ask(language="ru")  # both cached
+    assert len(llm.messages) == 2
+
+
+def test_unknown_language_is_rejected():
+    client = TestClient(create_app(engine=scripted_engine(), llm=FakeLLM()))
+    r = client.post("/api/explain", json={"game_id": upload(client), "ply": 6, "language": "kk"})
+    assert r.status_code == 422

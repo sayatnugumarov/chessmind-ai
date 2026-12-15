@@ -27,7 +27,10 @@ log = logging.getLogger("chessmind")
 class GameRecord:
     parsed: ParsedGame
     analysis: dict[float, list[schemas.MoveAnalysis]] = field(default_factory=dict)
-    explanations: dict[int, schemas.Explanation] = field(default_factory=dict)
+    explanations: dict[tuple[int, str], schemas.Explanation] = field(default_factory=dict)  # (ply, language)
+    # Engine facts per ply, shared by /lines and /explain, so the variations shown on the
+    # board are exactly the lines the AI explains.
+    facts: dict[int, schemas.EngineFacts] = field(default_factory=dict)
 
 
 _DEFAULT = object()
@@ -107,28 +110,35 @@ def create_app(
             game_id=game_id, time_limit=limit, moves=moves, critical_moments=critical_moments(moves)
         )
 
+    @app.post("/api/lines", response_model=schemas.EngineFacts)
+    def lines(body: schemas.LinesRequest, request: Request):
+        """Stockfish facts for one move (best lines, reply line, mate squares). No LLM, not
+        rate-limited, cached per ply; used to show variations for every selected move."""
+        record = _get_record(request, body.game_id)
+        _check_ply(record, body.ply)
+        return _ensure_facts(request, record, body.ply)
+
     @app.post("/api/explain", response_model=schemas.Explanation)
     def explain(body: schemas.ExplainRequest, request: Request):
         record = _get_record(request, body.game_id)
-        if body.ply > len(record.parsed.moves):
-            raise HTTPException(status_code=422, detail=f"ply must be 1..{len(record.parsed.moves)}")
-        if body.ply in record.explanations:
-            return record.explanations[body.ply]  # cached: free, not counted
+        _check_ply(record, body.ply)
+        language = body.language or request.app.state.language
+        if (body.ply, language) in record.explanations:
+            return record.explanations[body.ply, language]  # cached: free, not counted
         if not request.app.state.explain_limiter.allow(client_key(request, settings.trust_proxy)):
             raise HTTPException(
                 status_code=429,
                 detail="Слишком много объяснений за час. Попробуйте позже или разверните приложение локально.",
             )
 
-        analysis = _ensure_analysis(request, record, settings.engine_time_limit)[body.ply - 1]
         move = record.parsed.moves[body.ply - 1]
-        facts = build_facts(move, analysis, _get_engine(request), settings.engine_deep_time_limit)
-        text, llm_used, error = explain_move(move, facts, request.app.state.llm, request.app.state.language)
+        facts = _ensure_facts(request, record, body.ply)
+        text, llm_used, error = explain_move(move, facts, request.app.state.llm, language)
         result = schemas.Explanation(
             game_id=body.game_id, ply=body.ply, explanation=text, llm_used=llm_used, error=error, facts=facts
         )
         if llm_used:  # only cache real answers, so a later retry can succeed
-            record.explanations[body.ply] = result
+            record.explanations[body.ply, language] = result
         return result
 
     # Serve the built frontend last, so every /api route above wins over it.
@@ -146,6 +156,19 @@ def _get_record(request: Request, game_id: str) -> GameRecord:
     if record is None:
         raise HTTPException(status_code=404, detail="Game not found. Upload it again.")
     return record
+
+
+def _check_ply(record: GameRecord, ply: int) -> None:
+    if ply > len(record.parsed.moves):
+        raise HTTPException(status_code=422, detail=f"ply must be 1..{len(record.parsed.moves)}")
+
+
+def _ensure_facts(request: Request, record: GameRecord, ply: int) -> schemas.EngineFacts:
+    if ply not in record.facts:
+        analysis = _ensure_analysis(request, record, settings.engine_time_limit)[ply - 1]
+        move = record.parsed.moves[ply - 1]
+        record.facts[ply] = build_facts(move, analysis, _get_engine(request), settings.engine_deep_time_limit)
+    return record.facts[ply]
 
 
 def _ensure_analysis(request: Request, record: GameRecord, limit: float) -> list[schemas.MoveAnalysis]:
