@@ -1,35 +1,54 @@
-# Checkpoint reflection
+# Final Reflection — Sayat (Backend)
 
-This is a technical reflection on the November 15, 2026 checkpoint, not the team's final personal reflection. It records observed work and limitations; individual learning statements should be added by the team members in their own words.
+## What I was responsible for
 
-## What was achieved
+I was responsible for the backend. I worked on reading PGN files with python-chess, connecting Stockfish, checking move quality, and building the AI coach.
 
-Separate frontend and backend implementations were combined into an application that uploads PGN, reviews moves with Stockfish, and displays explanations. The team preserved the original development branches by publishing the combined result as `integration`.
+The coach does not make its own chess decisions. Stockfish and python-chess provide the evaluations, best moves, and legal move checks. The language model only explains this information to the user.
 
-The user opened the application and reported that it worked. Automated validation included a production build, HTTP-client checks, real requests through the frontend proxy, and 42 backend tests with a real engine configured.
+I also created the evaluation to compare our coach with the same language model without chess engine information. I updated the project documents (DECISIONS, PLAN, and agent logs) and reviewed Daryn's frontend pull requests.
 
-## What integration revealed
+## What worked
 
-The written contract alone did not cover every nullable value in the server models. Inspecting the implementation identified null best-move fields and a null continuation after checkmate. The frontend was adjusted to handle them.
+* **Engine information improved the answers.** We tested 14 well-known chess positions twice. The grounded coach gave fully correct answers in 93% of cases (26 out of 28), while the plain model was correct in only 14% (4 out of 28). The plain model suggested an invented or illegal move in 57% of answers. It also mentioned checkmate in only 1 out of 8 cases where checkmate was possible.
+* **Explaining why a move leads to checkmate.** I added information about why the king cannot escape, why the check cannot be blocked, and which defence was lost. This helped the coach explain why 2.g4 is a losing move instead of only saying that it is bad.
+* **Small pull requests and documentation.** I kept records of decisions D1–D27 and updated the agent logs. This helped both of us understand why we made certain decisions and follow the changes during the final week.
 
-A real Fool's Mate check also found a consistency error: the explanation builder removed the played move from alternatives even when it was the engine's best move. Correcting the filter and adding a mating-move regression test made the explanation agree with the analysis table.
+## What went wrong and how I found the problems
 
-These findings show why independent component checks need a real integration scenario before a demonstration.
+The AI assistant made many mistakes. I recorded 15 of them in DECISIONS.md. Most of these problems were not found by unit tests because the tests used fake components instead of the real engine and model.
 
-## Use of an AI coding assistant
+I found the problems by testing the actual application and checking the results. For example, the real Stockfish engine showed that two endpoints returned different best moves. The first answers from the real language model showed problems with chessboard positions. I also checked the flagged answers manually and found three mistakes in my own evaluation code.
 
-An AI coding assistant helped create the initial interface, connect the API client, inspect the backend, prepare the integration branch, run checks, fix the explanation inconsistency, and draft documentation. The user reviewed the running interface and directed branch and publication decisions.
+There were also frontend problems. On some laptops, the chessboard was partly hidden because of display scaling. Long games also made the page extremely wide. These problems did not appear during the short demo game. I found them by checking screenshots. Daryn's AI agent also found two real bugs in my pull request for variations.
 
-Generated changes still required evidence: source inspection, test output, real HTTP checks, and user feedback. AI-assisted implementation is not evidence that provider quality or browser behavior has been fully evaluated.
+## Using an AI coding assistant
 
-## Limits of the evidence
+The AI assistant helped me write code, tests, and documentation. It also helped run checks on the chess engine, language model, and browser.
 
-- The configured environment had no real LLM key; successful provider answers were not verified.
-- The fallback path worked, but this does not establish the quality of LLM coaching.
-- Automated browser visual and accessibility tests were not performed.
-- Position chat, voice features, and a comparative AI evaluation dataset are incomplete.
-- The application is a local MVP with in-memory storage, not a deployed service.
+However, it made mistakes quite often. Because of this, I could not accept its results without checking them. I was responsible for planning the work, choosing what to build, reviewing the results, and deciding which changes to merge.
 
-## Before the final defense
+## Trade-offs and things we did not complete
 
-The team should add its own account of responsibilities, difficulties, lessons, and trade-offs; attach actual evaluation findings; verify a real LLM configuration; and record the final demonstration and release evidence. Do not replace these steps with claims that have not been tested.
+We decided not to deploy the project online. Docker Spaces on Hugging Face now require a paid plan, while the free alternative is too slow for Stockfish. Because of this, the application runs locally. A phone can also connect to it using the same Wi-Fi network.
+
+We did not complete the human evaluation, the question-answering endpoint (`/api/ask`), or Kazakh explanations from the coach. These decisions are recorded in D27. The evaluation document also explains the limitations of our results.
+
+## What I would do differently
+
+* I would test the application with realistic inputs from the beginning, including a 44-move game and a laptop with display scaling.
+* I would test the real engine, real language model, and browser after every major feature instead of doing most of these checks during the final week.
+* I would set up Git commit settings and the branch plan at the beginning of the project.
+* I would plan more time for the human evaluation because automatic tests cannot fully measure how clear and useful an explanation is.
+
+## Limitations
+
+Our evaluation was small and mostly used well-known opening traps. It was automatic and only tested Russian answers. We did not evaluate English answers.
+
+The application keeps games in memory and has not been deployed online. We also never built the Docker image.
+
+Dictation and speech playback were tested using simulated browser features. I also tested the mobile layout myself.
+
+# Final Reflection — Daryn (Frontend)
+
+*To be written by Daryn in his own words.*
