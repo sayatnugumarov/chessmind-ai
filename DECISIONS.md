@@ -163,7 +163,7 @@ a number changed in an implausible way after a fix. The final numbers come from 
 
 ## D17 — Online version: one Docker container on Hugging Face Spaces (2026-12-13)
 FastAPI also serves the built frontend (`FRONTEND_DIST`), so one container and one URL run everything;
-Stockfish comes from Debian's package. Hosting: Hugging Face Spaces (Docker, free, 2 vCPU) because
+Stockfish comes from Debian's package. Hosting: Hugging Face Spaces (Docker, then free, 2 vCPU; **since changed, see D27**) because
 Stockfish needs CPU; Render's free tier has 0.1 CPU. The Space builds `main` from GitHub, so the
 repository README is not changed by Space requirements.
 **Public-site safeguards:** per-visitor hourly limit on new AI explanations (protects the shared free
@@ -245,7 +245,7 @@ language; the interface sends its own language and hides an explanation written 
 the other one. Kazakh was left out: there is no checked template or model quality
 test for it, and many browsers have no Kazakh voice, so the Kazakh interface gets
 Russian explanations. The AI evaluation was run on Russian answers only; its numbers
-do not describe English quality. Voice commands are still Russian only.
+do not describe English quality. (Voice commands followed in D26.)
 
 ## D26 — Multilingual review commands and keyboard entry (2026-12-15)
 
@@ -256,6 +256,17 @@ interface, mark Russian server explanations so speech tools read them in Russian
 Add a keyboard shortcut past the sidebar and use piece names in accessible labels.
 An early parser treated the Kazakh phrase for “best move” as a numbered move.
 The command tests caught this, so the numbered form now requires a real number.
+
+## D27 — What we decided not to do (2026-12-15)
+
+- **Online deployment (D17):** Docker Spaces on Hugging Face now need a paid plan, and Render's free plan
+  gives 0.1 CPU, too slow for Stockfish. The defense runs locally, which the course allows; the deploy files
+  stay in the repository. A phone can use the laptop's app over the same Wi-Fi (README).
+- **Human blind rating of the evaluation:** not run. The reported results are the automatic checks only
+  (`eval/RESULTS.md`); nobody rated clarity or usefulness, so we make no claim about them. The sheet and the
+  key remain in `eval/results/` for anyone who wants to run it.
+- **`/api/ask` (tool-using coach):** not built; the scope stayed with explaining moves from engine facts.
+- **Kazakh coach explanations:** not built (D25); the Kazakh interface shows Russian explanations.
 
 ## Where the agent was wrong, and how we noticed (Claude Code)
 

@@ -82,7 +82,10 @@ Each answer is graded with simple rules, no LLM judge, so every pass/fail can be
 - 14 positions, mostly well-known opening traps; the LLM has probably seen many of them, which helps the baseline.
 - Stockfish at 0.3 s is strong but not perfect for close positions (none of the cases are close).
 
-## Human scoring (blind)
+## Human scoring (blind) — not run
+
+**Status (Dec 15): the team decided not to run this** (DECISIONS D27). `RESULTS.md` has automatic checks
+only; no clarity or usefulness ratings exist. The steps below are for anyone who wants to run it.
 
 Open `results/blind_review.csv` (Excel works). For each item, answers A and B are the two modes in
 random order; **don't look at `blind_key.json` until you are done.** Score each answer 1–5:

@@ -1,7 +1,7 @@
 # PLAN — ChessMind AI
 
-Status: **2026-12-07, release `v1.0`** (`integration` merged into `main`).
-Checkpoint was Nov 16, 2026; planned code freeze was Dec 6, 2026; defense Dec 7–19.
+Status: **2026-12-15, feature-complete**; `v1.0` (Dec 7) is re-tagged on the final `main`.
+Checkpoint was Nov 16, 2026; the final deadline was moved to Dec 21, 2026.
 
 Principle: a working end-to-end MVP beats unfinished advanced features.
 
@@ -22,7 +22,7 @@ React (Vite, :5173)  ──JSON/REST──▶  FastAPI (:8000)
 Games are kept in memory (no database). Contract: [backend/API.md](backend/API.md).
 More detail: [ARCHITECTURE.md](ARCHITECTURE.md) (Nov 15 snapshot).
 
-## Status at v1.0
+## Status
 
 ### Done
 - [x] PGN upload and parsing — `POST /api/games`
@@ -34,17 +34,19 @@ More detail: [ARCHITECTURE.md](ARCHITECTURE.md) (Nov 15 snapshot).
 - [x] React frontend: board, move navigation, PGN upload, review panel, explanation panel, practice board
 - [x] Voice: explanations read aloud with the browser Web Speech API, stops on move change (PR #1)
 - [x] Offline demo of the review screen (PR #1)
-- [x] Backend tests: 60 passing (fake engine + fake LLM, plus real-Stockfish smoke tests); frontend build passes
-- [x] README, PLAN, CLAUDE.md, DECISIONS (D1–D12), API docs, 3 agent logs
+- [x] Backend tests: 79 passing (fake engine + fake LLM, plus real-Stockfish smoke tests); frontend build and browser checks pass
+- [x] README, PLAN, CLAUDE.md, DECISIONS (D1–D27), API docs, agent logs for both team members
 
-### Not done in v1.0
-- [ ] `/api/ask`: questions about a position with a tool-using coach
+### Not done, or decided not to do
+- [ ] `/api/ask`: questions about a position with a tool-using coach — not done (D27)
 - [x] Baseline mode and the grounded-vs-baseline comparison (on `/explain`, D15) — done Dec 10
 - [x] AI evaluation: 14-position dataset, `eval/run_eval.py`, results in `eval/` — done Dec 10
-- [ ] Final REFLECTION.md in the team's own words (current file is Daryn's Nov 15 checkpoint reflection)
+- [ ] Final REFLECTION.md in the team's own words, each member writing their own part (current file is Daryn's Nov 15 checkpoint reflection)
 - [x] Voice input (speech-to-text) with review commands — Daryn, Dec 8
 - [x] Browser checks for the review flow, narrow layouts, and keyboard navigation
 - [ ] Backup demo video
+- [ ] Human rating of the AI evaluation (blind sheet) — not done, decided against it (D27)
+- [ ] Online deployment — not done: Docker Spaces on Hugging Face now need a paid plan (D27)
 
 ## Original milestones (for reference)
 
@@ -55,7 +57,7 @@ More detail: [ARCHITECTURE.md](ARCHITECTURE.md) (Nov 15 snapshot).
 | Nov 24–30 | Evaluation dataset and script | Not done |
 | Dec 1–6 | Final docs, rehearsal, `v1.0` | Docs partly done; `v1.0` tagged Dec 7 |
 
-Scope boundaries: no database, authentication, deployment, queues or streaming.
+Scope boundaries: no database, authentication, hosted deployment, queues or streaming.
 
 ## Frontend follow-up after v1.0
 
@@ -72,3 +74,7 @@ Scope boundaries: no database, authentication, deployment, queues or streaming.
 - [x] Sticky desktop review board, compact mobile layout, and a position evaluation bar
 - [x] Russian, Kazakh, and English interface with a saved language preference
 - [x] Localized coach commands, language-aware dictation, and accessible keyboard entry
+- [x] Board never cut off on laptops with display scaling; long games keep the page width (D20, D21)
+- [x] Engine variations for every move without the AI, `POST /api/lines` (D22)
+- [x] Phone layout: 44 px tap targets, board shown when a move is picked, sideways phones (D24)
+- [x] Coach explanations in English, chosen per request (D25)
