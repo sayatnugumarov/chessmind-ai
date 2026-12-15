@@ -236,4 +236,3 @@ def test_unknown_language_is_rejected():
     client = TestClient(create_app(engine=scripted_engine(), llm=FakeLLM()))
     r = client.post("/api/explain", json={"game_id": upload(client), "ply": 6, "language": "kk"})
     assert r.status_code == 422
-

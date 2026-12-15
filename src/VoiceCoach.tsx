@@ -5,7 +5,7 @@ import { api, coachLanguage, apiErrorMessage, formatEvaluation, type Explanation
 import { coachAction } from './coachCommands'
 import { demoGame, demoNotes } from './demo'
 import { Narration } from './Narration'
-import { useLanguage } from './locale'
+import { useLanguage, type UiLanguage } from './locale'
 import './voice-coach.css'
 
 interface Recognition {
@@ -30,7 +30,8 @@ type Props = {
 export function VoiceCoach({ game, ply, review, explanation, onSelect, onVariation, disabled }: Props) {
   const { language, t } = useLanguage()
   const [input, setInput] = useState('')
-  const [answer, setAnswer] = useState('')
+  const [answer, setAnswer] = useState<{ text: string; language: UiLanguage } | null>(null)
+  const visibleAnswer = answer?.language === language ? answer.text : ''
   const [variation, setVariation] = useState<ReviewVariation | null>(null)
   const [pending, setPending] = useState(false)
   const [listening, setListening] = useState(false)
@@ -76,18 +77,19 @@ export function VoiceCoach({ game, ply, review, explanation, onSelect, onVariati
     const request = ++generation.current
     const controller = new AbortController()
     activeRequest.current = controller
-    setAnswer('')
+    setAnswer(null)
     setVariation(null)
     setPending(true)
+    const respond = (text: string) => setAnswer({ text, language })
     try {
       const action = coachAction(input, game, ply, review)
       if (action.kind === 'navigate') { onSelect(action.ply); return }
-      if (action.kind === 'answer') { setAnswer(action.text); return }
+      if (action.kind === 'answer') { respond(action.text); return }
       if (action.kind === 'variation') {
         const alternative = { fen: action.fen, moves: [action.san] }
         if (game === demoGame) {
           setVariation(alternative)
-          setAnswer(t(`Ход ${action.san} легален. Чтобы получить оценку Stockfish, загрузите PGN на сервер и задайте вопрос ещё раз.`, `${action.san} жүрісі ережеге сай. Stockfish бағасын алу үшін PGN файлын серверге жүктеп, сұрақты қайталаңыз.`, `${action.san} is legal. Load a PGN on the server and ask again to get a Stockfish evaluation.`))
+          respond(t(`Ход ${action.san} легален. Чтобы получить оценку Stockfish, загрузите PGN на сервер и задайте вопрос ещё раз.`, `${action.san} жүрісі ережеге сай. Stockfish бағасын алу үшін PGN файлын серверге жүктеп, сұрақты қайталаңыз.`, `${action.san} is legal. Load a PGN on the server and ask again to get a Stockfish evaluation.`))
           return
         }
         const scenario = await api.upload(action.pgn, controller.signal)
@@ -97,25 +99,25 @@ export function VoiceCoach({ game, ply, review, explanation, onSelect, onVariati
         const reply = result.facts.reply_line?.moves_san ?? []
         setVariation({ ...alternative, moves: [action.san, ...reply], evaluation: result.facts.eval_after })
         const line = reply.join(' → ')
-        setAnswer(`${t('Вариант', 'Нұсқа', "Variation")} ${action.san}. ${t('Оценка для белых', 'Ақтардың бағасы', "Evaluation for White")}: ${formatEvaluation(result.facts.eval_after, language)}. ${result.explanation}${line ? ` ${t('Продолжение', 'Жалғасы', "Continuation")}: ${line}.` : ''}`)
+        respond(`${t('Вариант', 'Нұсқа', "Variation")} ${action.san}. ${t('Оценка для белых', 'Ақтардың бағасы', "Evaluation for White")}: ${formatEvaluation(result.facts.eval_after, language)}. ${result.explanation}${line ? ` ${t('Продолжение', 'Жалғасы', "Continuation")}: ${line}.` : ''}`)
         return
       }
-      if (!ply) { setAnswer(t("Выберите сыгранный ход для объяснения.", "Түсіндіру үшін жасалған жүрісті таңдаңыз.", "Select a played move to explain it.")); return }
+      if (!ply) { respond(t("Выберите сыгранный ход для объяснения.", "Түсіндіру үшін жасалған жүрісті таңдаңыз.", "Select a played move to explain it.")); return }
       if (game === demoGame) {
-        setAnswer(action.kind === 'explain' ? demoNotes[language][ply] : t("Демо содержит готовые пояснения. Лучший ход определяет Stockfish после загрузки PGN на сервер.", "Демонстрацияда дайын түсіндірмелер бар. Үздік жүрісті PGN серверге жүктелген соң Stockfish анықтайды.", "The demo has prepared explanations. Stockfish can suggest a best move after you upload a PGN."))
+        respond(action.kind === 'explain' ? demoNotes[language][ply] : t("Демо содержит готовые пояснения. Лучший ход определяет Stockfish после загрузки PGN на сервер.", "Демонстрацияда дайын түсіндірмелер бар. Үздік жүрісті PGN серверге жүктелген соң Stockfish анықтайды.", "The demo has prepared explanations. Stockfish can suggest a best move after you upload a PGN."))
         return
       }
       const best = review?.moves.find(move => move.ply === ply)?.best_move_san
-      if (action.kind === 'best' && best) { setAnswer(t(`Лучший ход по анализу Stockfish: ${best}.`, `Stockfish ұсынған үздік жүріс: ${best}.`, `Stockfish best move: ${best}.`)); return }
+      if (action.kind === 'best' && best) { respond(t(`Лучший ход по анализу Stockfish: ${best}.`, `Stockfish ұсынған үздік жүріс: ${best}.`, `Stockfish best move: ${best}.`)); return }
       const data = explanation ?? await api.explain(game.game_id, ply, coachLanguage(language), controller.signal)
       if (request !== generation.current) return
-      if (action.kind === 'explain') setAnswer(data.explanation)
+      if (action.kind === 'explain') respond(data.explanation)
       else {
         const line = data.facts.best_lines[0]?.moves_san.join(' → ')
-        setAnswer(line ? t(`Лучший вариант по анализу Stockfish: ${line}.`, `Stockfish ұсынған үздік нұсқа: ${line}.`, `Stockfish best line: ${line}.`) : t("Движок не вернул вариант для этой позиции.", "Қозғалтқыш бұл позицияға нұсқа ұсынбады.", "The engine returned no line for this position."))
+        respond(line ? t(`Лучший вариант по анализу Stockfish: ${line}.`, `Stockfish ұсынған үздік нұсқа: ${line}.`, `Stockfish best line: ${line}.`) : t("Движок не вернул вариант для этой позиции.", "Қозғалтқыш бұл позицияға нұсқа ұсынбады.", "The engine returned no line for this position."))
       }
     } catch (error) {
-      if (request === generation.current) setAnswer(error instanceof Error || language !== 'ru' ? apiErrorMessage(error, language) : 'Не удалось получить ответ.')
+      if (request === generation.current) respond(error instanceof Error || language !== 'ru' ? apiErrorMessage(error, language) : 'Не удалось получить ответ.')
     } finally {
       if (request === generation.current) { activeRequest.current = null; setPending(false) }
     }
@@ -138,7 +140,7 @@ export function VoiceCoach({ game, ply, review, explanation, onSelect, onVariati
       <p lang="ru">«Назад», «вперёд», «ход 2 чёрных», «где я потерял ферзя?», «следующая ошибка», «объясни ход», «лучший ход». Чтобы проверить позицию после выбранного хода, спросите «кто защищает e4?» или «кто атакует e4?».</p>
       <p lang="ru">«Что если Nf3?» проверяет альтернативу из позиции перед выбранным ходом. Можно ввести координаты, например g1f3.</p>
     </details>
-    {answer && <div className="result"><p aria-live="polite">{answer}</p>{variation && <button type="button" className="secondary" onClick={() => onVariation(variation)}>{t("Показать вариант на доске", "Нұсқаны тақтада көрсету", "Show variation on board")}</button>}
-      <Narration key={answer} text={answer}/></div>}
+    {visibleAnswer && <div className="result"><p aria-live="polite">{visibleAnswer}</p>{variation && <button type="button" className="secondary" onClick={() => onVariation(variation)}>{t("Показать вариант на доске", "Нұсқаны тақтада көрсету", "Show variation on board")}</button>}
+      <Narration key={visibleAnswer} text={visibleAnswer}/></div>}
   </section>
 }
