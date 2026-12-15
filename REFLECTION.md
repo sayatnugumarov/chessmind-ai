@@ -51,4 +51,16 @@ Dictation and speech playback were tested using simulated browser features. I al
 
 # Final Reflection — Daryn (Frontend)
 
-*To be written by Daryn in his own words.*
+## My contribution and what I delegated
+
+I worked on the React and TypeScript frontend, including PGN upload, the review and practice boards, the evaluation chart, move arrows, and the three-language interface. I asked Codex to help implement and test these features. I gave it feedback after opening the site in Chrome and approved merging the board-fit and variation pull requests after reviewing them. I used Codex to organize this account from my project logs.
+
+## What went wrong and how we caught it
+
+When I reported that the evaluation chart still looked the same, Codex found that the local preview was running from a different branch. The new layout became visible once the preview loaded the right branch. A command test also caught Codex treating the Kazakh phrase “үздік жүріс” as a numbered move. The fix made the numbered form require a number. [Frontend completion log](agent-logs/2026-12-15-frontend-finish.md)
+
+During the variations review, a browser test showed that previewing `Nc3` changed the board while the meter kept the previous mate-in-one score. Reproducing that sequence made the review comment specific enough to act on. [Review and polish log](agent-logs/2026-12-14-review-and-polish.md)
+
+## What I would do differently
+
+Codex helped me turn specific browser failures into tests. Next time I would start with a long PGN, a narrow window, and a phone viewport, and verify the served branch before comparing layouts. Our Chrome checks covered 12 screen sizes for board fit. The voice checks used simulated dictation and speech playback, so I would also test those on a physical phone.

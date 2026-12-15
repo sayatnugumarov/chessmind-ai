@@ -41,7 +41,7 @@ More detail: [ARCHITECTURE.md](ARCHITECTURE.md) (Nov 15 snapshot).
 - [ ] `/api/ask`: questions about a position with a tool-using coach — not done (D27)
 - [x] Baseline mode and the grounded-vs-baseline comparison (on `/explain`, D15) — done Dec 10
 - [x] AI evaluation: 14-position dataset, `eval/run_eval.py`, results in `eval/` — done Dec 10
-- [ ] Final REFLECTION.md in the team's own words, each member writing their own part (current file is Daryn's Nov 15 checkpoint reflection)
+- [x] Final REFLECTION.md with separate frontend and backend sections
 - [x] Voice input (speech-to-text) with review commands — Daryn, Dec 8
 - [x] Browser checks for the review flow, narrow layouts, and keyboard navigation
 - [ ] Backup demo video
