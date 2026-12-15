@@ -220,3 +220,12 @@ with no LLM call and no rate limit; the frontend loads it whenever a move is sel
 per ply and `/explain` reuses them, so the board's variations and the AI's text describe the same lines.
 While a line is previewed, the evaluation bar shows that line's score instead of going empty.
 **Trade-off:** each newly selected move costs ~1 s of Stockfish time on the server (cached afterwards).
+
+## D23 — Russian, Kazakh, and English interface (2026-12-15)
+
+The page title includes a native language selector. React context updates both
+workspaces without reloading the page, and local storage restores the selection.
+Keep stable variation IDs so changing the displayed label preserves the open line.
+Local hints, demo text and report labels use the selected language. Live
+explanations use the server's configured language and command recognition uses
+Russian.

@@ -98,6 +98,10 @@ node --experimental-strip-types scripts/check-integration.mjs
 
 ## Review controls on the frontend branch
 
+Use the language selector beside the page title to switch between Russian, Kazakh, and English.
+The browser remembers the interface language. The coach displays explanations in
+the language configured on the server and accepts Russian voice commands.
+
 Choose a PGN file or paste the game notation, then click **Загрузить PGN**. To try the
 interface before starting the server, click **Открыть демо без сервера**. Select a move
 and use **До хода** and **После хода** to compare positions. With keyboard focus on
@@ -111,7 +115,9 @@ example checks a legal alternative from before the selected move using the exist
 Stockfish-backed review API. **Проверить свою оценку позиции** checks a square for
 attacks, defenses, or occupancy using the position before the move.
 
-After analysis, click a bar in **Оценка партии** to jump to that move. When the coach returns
+After analysis, click a move in **Оценка партии** to jump to it. The compact chart sits below
+the variations in the analysis column and shows the selected score in its header.
+Its bars shrink to fit a long game. When the coach returns
 a reply, click its moves in **Варианты** below the explanation. A hypothetical answer has a **Показать вариант на доске**
 button. Return to the recorded position with **После хода**. If the backend restarts during
 review, **Восстановить партию** resubmits the original PGN and keeps the selected move.

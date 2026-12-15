@@ -1,30 +1,58 @@
-.evaluation-timeline { margin-top: 18px; padding: 16px; border: 1px solid #d7e0cc; border-radius: 9px; background: #fafbf6; }
-.evaluation-timeline h3 { margin: 0; font-size: .92rem; color: #304632; }
-.evaluation-timeline p { font-size: .75rem; line-height: 1.5; color: #4f624b; }
-.evaluation-track { display: flex; gap: 3px; overflow-x: auto; padding: 4px; }
-.evaluation-step { flex: 1 0 38px; min-width: 0; position: relative; padding: 2px 3px 7px; border: 1px solid transparent; border-radius: 4px; background: #edf1e7; color: #344b36; }
-.evaluation-step:hover, .evaluation-step[aria-pressed=true] { border-color: #778f69; background: #e1e9d8; }
-.evaluation-step:focus-visible { outline-offset: -2px; }
-.evaluation-bars { display: grid; grid-template-rows: 1fr 1fr; height: 62px; }
-.evaluation-bars > span { position: relative; }
-.evaluation-positive { border-bottom: 1px solid #728267; }
-.evaluation-bars > span > span { position: absolute; inset: auto 0 0; background: #4e774a; }
-.evaluation-bars .evaluation-negative > span { inset: 0 0 auto; background: #854734; }
-.evaluation-label { font-size: .69rem; display: block; margin: 4px 0 0; }
-.evaluation-critical { position: absolute; inset: auto 0 0; font-size: .4rem; color: #854734; }
-.evaluation-selected { margin-bottom: 0; font-weight: 650; }
+.evaluation-timeline {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: 8px 10px;
+  border: 1px solid #ccd9c9;
+  border-radius: 8px;
+  background: #f6f8f3;
+}
+.evaluation-heading { display: flex; align-items: center; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; }
+.evaluation-heading h3 { margin: 0; color: #304632; font-size: .85rem; }
+.evaluation-selected { color: #455944; font-size: .75rem; font-variant-numeric: tabular-nums; }
+.evaluation-selected strong { margin-inline-start: 3px; padding: 2px 5px; border-radius: 4px; color: #2d4532; background: #e2ebdf; white-space: nowrap; }
 
-/* Long games (e.g. 88 half-moves): the chart must stay inside its card and show the whole game.
-   Before, each bar had a 38px minimum and the card grew with its content, so a long game made the
-   whole page ~4400px wide and pushed the board off screen. Now the card is limited to the panel,
-   bars shrink to fit (min 3px), labels hide when a bar gets narrow (the selected move is still
-   named below the chart), and only extremely long games scroll inside the card. */
-.evaluation-timeline { min-width: 0; max-width: 100%; box-sizing: border-box; }
-.evaluation-track { min-width: 0; max-width: 100%; gap: 1px; }
-.evaluation-step { flex: 1 1 0; min-width: 3px; container-type: inline-size; padding-inline: 0; overflow: hidden; }
-/* Outline by inset shadow instead of a border, so 88+ bars fit narrow cards (a border adds width). */
-.evaluation-step { border: 0; }
-.evaluation-step:hover, .evaluation-step[aria-pressed=true] { box-shadow: inset 0 0 0 1px #778f69; }
+.evaluation-track {
+  display: flex;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  gap: 1px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  margin-top: 4px;
+}
+.evaluation-step {
+  flex: 1 1 0;
+  min-inline-size: 3px;
+  container-type: inline-size;
+  position: relative;
+  overflow: hidden;
+  padding: 2px 0 5px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #344b36;
+}
+.evaluation-step:hover,
+.evaluation-step[aria-pressed=true] { background: #dce9d9; box-shadow: inset 0 0 0 1px #778f69; }
+.evaluation-step:focus-visible { outline-offset: -2px; }
+.evaluation-bars { display: grid; grid-template-rows: 1fr 1fr; height: 26px; }
+.evaluation-bars > span { position: relative; }
+.evaluation-positive { border-bottom: 1px solid #adbdac; }
+.evaluation-bars > span > span {
+  position: absolute;
+  inset: auto 0 0;
+  width: clamp(3px, 70%, 18px);
+  max-width: 100%;
+  min-height: 1px;
+  margin-inline: auto;
+  border-radius: 2px 2px 0 0;
+  background: #386c49;
+}
+.evaluation-bars .evaluation-negative > span { inset: 0 0 auto; border-radius: 0 0 2px 2px; background: #a54d3d; }
+.evaluation-label { display: block; margin-top: 2px; font-size: .68rem; line-height: 1.1; }
+.evaluation-critical { position: absolute; inset: auto 0 -1px; color: #933c31; font-size: .38rem; }
+
+/* Preserve a whole-game overview as points get narrow. The header names the selected move. */
 @container (max-width: 26px) {
   .evaluation-label { visibility: hidden; }
 }

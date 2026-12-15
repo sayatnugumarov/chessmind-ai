@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { FileUp, LoaderCircle } from 'lucide-react'
 import { demoPgn } from './demo'
+import { useLanguage } from './locale'
 import './import-game.css'
 
 interface ImportGameProps {
@@ -14,12 +15,18 @@ interface ImportGameProps {
 }
 
 export function ImportGame({ pgn, onPgnChange, onUpload, onDemo, busy, health, onCheckHealth }: ImportGameProps) {
+  const { t } = useLanguage()
   const fileInput = useRef<HTMLInputElement>(null)
   const readVersion = useRef(0)
   const [reading, setReading] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [fileName, setFileName] = useState('')
-  const [fileError, setFileError] = useState('')
+  const [fileError, setFileError] = useState<'' | 'type' | 'empty' | 'read'>('')
+  const errors = {
+    type: t('Выберите один файл с расширением .pgn или .txt.', '.pgn немесе .txt кеңейтімі бар бір файл таңдаңыз.', "Choose one .pgn or .txt file."),
+    empty: t('Файл пуст. Выберите файл с записью партии.', 'Файл бос. Партия жазбасы бар файлды таңдаңыз.', "The file is empty. Choose a file with a recorded game."),
+    read: t('Не удалось прочитать файл. Выберите его снова или вставьте текст партии.', 'Файл оқылмады. Оны қайта таңдаңыз немесе партия мәтінін қойыңыз.', "Could not read the file. Choose it again or paste the game text.")
+  }
 
   useEffect(() => () => { readVersion.current++ }, [])
 
@@ -38,7 +45,7 @@ export function ImportGame({ pgn, onPgnChange, onUpload, onDemo, busy, health, o
     setReading(false)
     setFileError('')
     if (files.length !== 1 || !/\.(pgn|txt)$/i.test(file.name)) {
-      setFileError('Выберите один файл с расширением .pgn или .txt.')
+      setFileError('type')
       return
     }
     setReading(true)
@@ -46,23 +53,23 @@ export function ImportGame({ pgn, onPgnChange, onUpload, onDemo, busy, health, o
       const contents = (await file.text()).replace(/^\uFEFF/, '').trim()
       if (version !== readVersion.current) return
       if (!contents) {
-        setFileError('Файл пуст. Выберите файл с записью партии.')
+        setFileError('empty')
         return
       }
       onPgnChange(contents)
       setFileName(file.name)
     } catch {
-      if (version === readVersion.current) setFileError('Не удалось прочитать файл. Выберите его снова или вставьте текст партии.')
+      if (version === readVersion.current) setFileError('read')
     } finally {
       if (version === readVersion.current) setReading(false)
     }
   }
 
   return <section className="pgn-card import-game" aria-labelledby="import-title">
-    <div className="section-title"><h3 id="import-title">Загрузить партию</h3></div>
+    <div className="section-title"><h3 id="import-title">{t("Загрузить партию", "Партияны жүктеу", "Load game")}</h3></div>
     <div className="import-connection">
       <span role="status">{health}</span>
-      <button type="button" className="secondary" onClick={onCheckHealth}>Проверить соединение</button>
+      <button type="button" className="secondary" onClick={onCheckHealth}>{t("Проверить соединение", "Байланысты тексеру", "Check connection")}</button>
     </div>
     <button
       type="button"
@@ -84,7 +91,7 @@ export function ImportGame({ pgn, onPgnChange, onUpload, onDemo, busy, health, o
         void readFiles(event.dataTransfer.files)
       }}
     >
-      <FileUp size={20} aria-hidden="true"/> Выберите или перетащите файл партии
+      <FileUp size={20} aria-hidden="true"/> {t("Выберите или перетащите файл партии", "Партия файлын таңдаңыз немесе осында сүйреңіз", "Choose or drop a game file")}
     </button>
     <input
       ref={fileInput}
@@ -96,20 +103,20 @@ export function ImportGame({ pgn, onPgnChange, onUpload, onDemo, busy, health, o
         event.currentTarget.value = ''
       }}
     />
-    {fileError && <p className="review-error" role="alert">{fileError}</p>}
-    <label htmlFor="pgn">Текст партии (PGN)</label>
+    {fileError && <p className="review-error" role="alert">{errors[fileError]}</p>}
+    <label htmlFor="pgn">{t("Текст партии (PGN)", "Партия мәтіні (PGN)", "Game text (PGN)")}</label>
     <textarea id="pgn" rows={4} value={pgn} disabled={!!busy} spellCheck={false}
       onChange={event => changeText(event.target.value)} placeholder="1. e4 e5 2. Nf3 Nc6…"/>
     <div className="import-file-status" role="status">
-      {reading ? 'Читаем файл…' : fileName && 'Выбран файл: ' + fileName}
+      {reading ? t("Читаем файл…", "Файл оқылып жатыр…", "Reading file…") : fileName && t(`Выбран файл: ${fileName}`, `Таңдалған файл: ${fileName}`, `Selected file: ${fileName}`)}
     </div>
     <div className="pgn-actions">
-      <button className="secondary" disabled={!!busy} onClick={() => changeText(demoPgn)}>Вставить пример</button>
-      <button className="secondary" disabled={!!busy || reading} onClick={() => { setFileError(''); onDemo() }}>Открыть демо без сервера</button>
+      <button className="secondary" disabled={!!busy} onClick={() => changeText(demoPgn)}>{t("Вставить пример", "Мысалды қою", "Paste example")}</button>
+      <button className="secondary" disabled={!!busy || reading} onClick={() => { setFileError(''); onDemo() }}>{t("Открыть демо без сервера", "Демонстрацияны серверсіз ашу", "Open offline demo")}</button>
       <button className="analyze" disabled={!!busy || reading || !pgn.trim()} onClick={onUpload}>
-        {busy === 'upload' && <LoaderCircle className="spin" size={16}/>}Загрузить PGN
+        {busy === 'upload' && <LoaderCircle className="spin" size={16}/>}{t("Загрузить PGN", "PGN жүктеу", "Load PGN")}
       </button>
     </div>
-    <p className="hint">Партия хранится до перезапуска сервера.</p>
+    <p className="hint">{t("Партия хранится до перезапуска сервера.", "Партия сервер қайта іске қосылғанға дейін сақталады.", "The game is stored until the server restarts.")}</p>
   </section>
 }
