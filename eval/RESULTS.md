@@ -32,3 +32,8 @@ Method and limits: [README.md](README.md). Raw answers: `results/`.
 | ruy_lopez_bb5 | Bb5 | best | Bb5 | 2/2 correct | 2/2 correct |
 | italian_castles | O-O | good | d3 | 2/2 correct | 1/2 correct — invented Re1 |
 | najdorf_a6 | a6 | best | a6 | 2/2 correct | 0/2 correct — invented Nb5/Nxc7/Rb8, wrong verdict |
+
+## What this does not show
+
+The checks are automatic and rule-based. No person rated clarity or usefulness (the blind sheet was not
+run, DECISIONS D27), the 14 positions are mostly well-known opening traps, and all answers are in Russian.
