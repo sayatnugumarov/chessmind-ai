@@ -5,6 +5,7 @@ import { ArrowDownUp, ArrowLeft, ArrowUpRight, BrainCircuit, Check, Copy, Flag, 
 import { analyzePosition, practiceAdvice, type Analysis } from './analysis'
 import './style.css'
 import GameReview from './Review'
+import './mobile.css'
 import { languageKey, LanguageContext, savedLanguage, translate, useLanguage, type UiLanguage } from './locale'
 
 const glyphs: Record<string,string> = {k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'}

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Chess, type Square } from 'chess.js'
 import { ArrowDownUp, ChevronLeft, ChevronRight } from 'lucide-react'
@@ -11,6 +11,18 @@ const glyphs: Record<string, string> = { k: '♚', q: '♛', r: '♜', b: '♝',
 export type ReviewVariation = { fen: string; moves: string[]; evaluation?: Evaluation }
 type BoardVariation = ReviewVariation & { id: string; label: string }
 type Preview = { lineId: string; index: number; fen: string; uci: string; san: string; evaluation?: Evaluation }
+
+// In the one-column (phone) layout the moves are listed far below the board, so picking one has to
+// bring the board back into view. Does nothing when the whole board is already visible.
+function revealBoard() {
+  if (!window.matchMedia('(max-width: 950px)').matches) return
+  const frame = document.querySelector('#review-board .review-board-frame')
+  if (!frame) return
+  const { top, bottom } = frame.getBoundingClientRect()
+  if (top >= 0 && bottom <= window.innerHeight) return
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  frame.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
+}
 
 function replay(line: ReviewVariation, lineId: string): Preview[] {
   const board = new Chess(line.fen)
@@ -84,6 +96,14 @@ export function ReviewBoard({ game, move, reviewed, initialEvaluation, ply, fact
     if (context.move !== move) setBefore(false)
     setPreview(hypothetical && context.hypothetical !== hypothetical ? replay(hypothetical, 'hypothetical')[0] ?? null : null)
   }
+  // A move picked from the history, the chart or the critical moments, or a voice "what if" line.
+  const shown = useRef({ ply, hypothetical })
+  useEffect(() => {
+    const last = shown.current
+    if (last.ply === ply && last.hypothetical === hypothetical) return
+    shown.current = { ply, hypothetical }
+    if (last.ply !== ply || hypothetical) revealBoard()
+  }, [ply, hypothetical])
   const lines: BoardVariation[] = []
   if (facts && move) {
     facts.best_lines.forEach((line, index) => lines.push({
@@ -201,7 +221,7 @@ export function ReviewBoard({ game, move, reviewed, initialEvaluation, ply, fact
         if (!steps.length) return null
         return <div key={line.id}><strong>{line.label}</strong>
           <div>{steps.map(step => <button type="button" className="secondary" key={step.index}
-            onClick={() => setPreview(step)} aria-pressed={preview?.lineId === step.lineId && preview.index === step.index}>
+            onClick={() => { setPreview(step); revealBoard() }} aria-pressed={preview?.lineId === step.lineId && preview.index === step.index}>
             {step.san}
           </button>)}</div>
         </div>
