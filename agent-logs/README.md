@@ -12,6 +12,8 @@ Key sessions with the agentic coding tools. **Transcripts** are exports of the r
 | AI evaluation, mate facts API, deployment (Dec 10–13) | Sayat | Claude Code | [transcript](2026-12-10-evaluation-and-deployment-transcript.md) |
 | Voice that reads moves as words, board arrows (Dec 13) | Daryn | Codex | [summary](2026-12-13-voice-arrows.md) |
 | Review layout and evaluation bar, with before/after measurements (Dec 14) | Daryn | Codex | [summary](2026-12-14-review-layout.md) |
+| Review of Sayat's board-fit, variations and agent-log PRs, with two frontend fixes (Dec 14) | Daryn | Codex | [summary](2026-12-14-review-and-polish.md) |
+| Russian, Kazakh and English interface (Dec 15) | Daryn | Codex | [summary](2026-12-15-interface-language.md) |
 
 ## Moments worth reading
 
@@ -25,6 +27,8 @@ Key sessions with the agentic coding tools. **Transcripts** are exports of the r
   2.g4 allows mate; fixed by giving the model computed mate facts instead of loosening the rule.
 - **Risky git operations done carefully** (Dec 7): backups before rewriting history, verification that only
   commit messages/e-mails changed, `--force-with-lease`.
+- **One team's agent testing the other's PR** (Dec 14): Daryn's agent found two real bugs in the variations PR
+  (stale evaluation bar, preview reset) and one mistake of its own (it first ran a check that was not on that branch).
 - **Not trusting first numbers** (Dec 10): three grading bugs in the evaluation found by reading answers by hand.
 - **Secrets** (Dec 13): `.dockerignore` keeps the real API key out of the image; transcripts checked for keys
   and private data before committing.
