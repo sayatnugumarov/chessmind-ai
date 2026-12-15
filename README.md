@@ -201,14 +201,28 @@ backend with Stockfish):
 node scripts/check-mobile.mjs
 ```
 
-## Online version (optional)
+## Try it on a phone
 
-The course only requires the local setup above. For a link that works without installing anything,
-the same app runs as **one Docker container**: FastAPI serves the API *and* the built website, with
-Stockfish installed inside (`Dockerfile`).
+With the backend running (see above), start the website so other devices on your network can open it, and
+use the `Network:` address it prints on the phone (same Wi-Fi, or the laptop on the phone's hotspot):
 
-**Hugging Face Spaces (free, 2 CPUs):**
-1. Create a free account at huggingface.co → **New Space** → SDK **Docker** → *Blank*.
+```powershell
+npm.cmd run dev -- --host
+```
+
+`npm.cmd` avoids PowerShell's script-execution block on `npm`. Allow Node.js in the Windows firewall
+prompt only on a network you trust, and stop it (`Ctrl+C`) afterwards: anyone on the network can use the
+app while it runs. Dictation needs HTTPS, so on the phone only typed commands and reading aloud work.
+
+## Online version (optional, not used by the team)
+
+The course only requires the local setup above. We did not deploy: as of December 2026 a Docker
+Space on Hugging Face needs a paid plan (PRO), and Render's free plan has only 0.1 CPU, too slow for
+Stockfish. The files are kept in case you want a public link. The same app runs as **one Docker container**,
+FastAPI then serves the API *and* the built website, with Stockfish installed inside (`Dockerfile`).
+
+**Hugging Face Spaces (needs a PRO subscription for Docker Spaces; written before that change):**
+1. Create an account at huggingface.co → **New Space** → SDK **Docker** → *Blank*.
 2. Upload the two files from [`deploy/huggingface/`](deploy/huggingface/) (`README.md`, `Dockerfile`).
    They build the `main` branch of this repository from GitHub.
 3. Space → **Settings → Variables and secrets** → *New secret*: `LLM_API_KEY` = your Groq key.
@@ -218,7 +232,7 @@ Stockfish installed inside (`Dockerfile`).
 
 Public defaults (change them as Space variables): `EXPLAIN_LIMIT_PER_HOUR=20` new AI explanations per
 visitor per hour (cached ones are free), `MAX_GAMES=200` games kept in memory, `TRUST_PROXY=true`.
-A free Space sleeps after a period without visitors; the first visit then takes about a minute.
+A Space on the free hardware sleeps after a period without visitors; the first visit then takes about a minute.
 
 **Any machine with Docker:**
 ```powershell
