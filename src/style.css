@@ -4,6 +4,18 @@
 .side-nav { display: grid; gap: 8px; margin-top: 48px; }
 .side-nav button { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #c7d4c8; text-align: left; }
 .side-nav button[aria-pressed=true] { background: #334b3a; border-color: #556c52; color: white; }
+.skip-link {
+  position: fixed;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  z-index: 20;
+  transform: translateY(calc(-100% - 12px));
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: #293b2e;
+  color: #fff;
+}
+.skip-link:focus { transform: none; }
 .heading { padding-top: 32px; }
 .heading { gap: 12px; }
 .language-switch {

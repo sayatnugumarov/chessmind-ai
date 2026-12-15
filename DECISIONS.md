@@ -247,6 +247,16 @@ test for it, and many browsers have no Kazakh voice, so the Kazakh interface get
 Russian explanations. The AI evaluation was run on Russian answers only; its numbers
 do not describe English quality. Voice commands are still Russian only.
 
+## D26 — Multilingual review commands and keyboard entry (2026-12-15)
+
+Recognize the supported Russian, Kazakh, and English commands in the browser.
+All three use the same legal-move and position checks. Read out the displayed
+language, and cancel dictation if the interface language changes. In the Kazakh
+interface, mark Russian server explanations so speech tools read them in Russian.
+Add a keyboard shortcut past the sidebar and use piece names in accessible labels.
+An early parser treated the Kazakh phrase for “best move” as a numbered move.
+The command tests caught this, so the numbered form now requires a real number.
+
 ## Where the agent was wrong, and how we noticed (Claude Code)
 
 | # | What the agent did wrong | How it was noticed | Fix |

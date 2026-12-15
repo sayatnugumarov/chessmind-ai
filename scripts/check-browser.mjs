@@ -14,6 +14,9 @@ try {
   await page.addInitScript(() => {
     window.testSpeechCalls = []
     window.testSpeechOptions = []
+    window.testRecognitionLocales = []
+    window.testRecognitionAborts = 0
+    window.holdTestRecognition = false
     const synth = Object.assign(new EventTarget(), {
       voices: [],
       getVoices() { return this.voices },
@@ -30,16 +33,24 @@ try {
     Object.defineProperty(window, 'SpeechRecognition', {
       value: class {
         start() {
+          window.testRecognitionLocales.push(this.lang)
+          if (window.holdTestRecognition) return
+          const transcript = { 'ru-RU': 'ход 2 чёрных', 'kk-KZ': '2-жүріс қаралар', 'en-US': 'explain the move' }[this.lang]
           setTimeout(() => {
-            this.onresult?.({ results: [[{ transcript: 'ход 2 чёрных' }]] })
+            this.onresult?.({ results: [[{ transcript }]] })
             this.onend?.()
           }, 0)
         }
-        abort() { this.onend?.() }
+        abort() { window.testRecognitionAborts++; this.onend?.() }
       }
     })
   })
   await page.goto(url)
+  await page.keyboard.press('Tab')
+  const skip = page.getByRole('link', { name: 'Перейти к содержимому' })
+  assert.equal(await skip.evaluate(link => document.activeElement === link), true)
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => document.activeElement?.id === 'practice-heading')
   const button = name => page.getByRole('button', { name, exact: true })
   const review = page.locator('.review-layout')
   const board = review.locator('.board')
@@ -340,8 +351,22 @@ try {
   await page.getByText(/g4 жүрісінен кейін ақтар/).waitFor()
   assert.equal(await page.locator('html').getAttribute('lang'), 'kk')
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Horizontal overflow in Kazakh')
+  await page.getByText('Жүріс туралы дауыспен немесе мәтінмен сұрау', { exact: true }).click()
+  await button('Дауыспен енгізу').click()
+  await page.waitForFunction(() => document.getElementById('coach-question').value === '2-жүріс қаралар')
+  assert.equal(await page.evaluate(() => window.testRecognitionLocales.at(-1)), 'kk-KZ')
+  await button('Орындау').click()
+  await board.getByRole('img', { name: 'h4, қаралар, уәзір', exact: true }).waitFor()
+
+  await page.evaluate(() => { window.holdTestRecognition = true })
+  await button('Дауыспен енгізу').click()
+  await page.getByRole('combobox', { name: 'Сайт тілі' }).selectOption('en')
+  await button('Dictate').waitFor()
+  assert.equal(await page.evaluate(() => window.testRecognitionAborts), 1)
+  await page.getByRole('combobox', { name: 'Site language' }).selectOption('kk')
 
   await button('Еркін тақта').click()
+  await practice.getByRole('button', { name: 'e2 ақтар пешке', exact: true }).waitFor()
   await button('Позицияны талдау').click()
   await page.getByRole('heading', { name: 'Келесі жүрістің жоспарын табыңыз' }).waitFor()
   await page.reload()
@@ -381,26 +406,34 @@ try {
   await button('Explain selected move').click()
   await review.getByText('Stub explanation in English.').waitFor()
   await page.getByText('Ask about a move by voice or text', { exact: true }).click()
-  await page.getByLabel('Command or question').fill('объясни ход')
+  await button('Dictate').click()
+  await page.waitForFunction(() => document.getElementById('coach-question').value === 'explain the move')
+  assert.equal(await page.evaluate(() => window.testRecognitionLocales.at(-1)), 'en-US')
   await button('Run').click()
-  const voiceAnswer = review.locator('.voice-coach .result p[aria-live]')
+  const voiceAnswer = review.locator('.voice-coach .result[aria-live] > p:first-child')
   assert.equal(await voiceAnswer.innerText(), 'Stub explanation in English.')
   await englishLanguageSelect.selectOption('ru')
   await page.getByRole('heading', { name: 'Разбор партии', level: 1 }).waitFor()
   // The English text is hidden in the Russian interface; "Объяснить" asks for Russian.
   assert.equal(await review.locator('.coach-text').count(), 0)
   assert.equal(await voiceAnswer.count(), 0)
-  assert.equal(await page.getByLabel('Команда или вопрос').inputValue(), 'объясни ход')
+  assert.equal(await page.getByLabel('Команда или вопрос').inputValue(), 'explain the move')
   await page.getByRole('combobox', { name: 'Язык сайта' }).selectOption('en')
   assert.equal(await voiceAnswer.innerText(), 'Stub explanation in English.')
   await englishLanguageSelect.selectOption('ru')
   await button('Объяснить выбранный ход').click()
   await review.getByText('Учебное объяснение.').waitFor()
+  await page.getByRole('combobox', { name: 'Язык сайта' }).selectOption('kk')
+  assert.equal(await review.locator('.coach-text').getAttribute('lang'), 'ru')
+  await page.getByLabel('Пәрмен немесе сұрақ').fill('жүрісті түсіндір')
+  await button('Орындау').click()
+  assert.equal(await review.locator('.voice-coach .result p[lang="ru"]').innerText(), 'Учебное объяснение.')
+  await page.getByRole('combobox', { name: 'Сайт тілі' }).selectOption('ru')
   assert.deepEqual(asked, ['en', 'ru'])
   await page.unroute('**/api/explain')
   await board.getByRole('img', { name: 'h4, чёрные, ферзь', exact: true }).waitFor()
   assert.deepEqual(errors, [])
-  console.log('PASS: demo, real Stockfish, timeline, voice controls, board arrows, compact review without scrolling, sticky board, evaluation bar, hypothetical board preview, session recovery, request cancellation, history filters, report export, FEN, promotions, mobile layout and language switching')
+  console.log('PASS: demo, real Stockfish, timeline, multilingual voice controls, keyboard entry, board arrows, compact review, evaluation bar, hypothetical board preview, session recovery, request cancellation, history filters, report export, FEN, promotions and mobile layout')
 } finally {
   await browser.close()
 }

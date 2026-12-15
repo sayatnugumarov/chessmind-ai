@@ -11,7 +11,7 @@ import { demoGame, demoNotes } from './demo'
 import { useEffect, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { LoaderCircle } from 'lucide-react'
-import { api, ApiError, apiErrorMessage, classificationLabel, coachLanguage, formatEvaluation, type Game, type Review, type Explanation, type EngineFacts } from './api'
+import { api, ApiError, apiErrorMessage, classificationLabel, coachLanguage, formatEvaluation, type CoachLanguage, type Game, type Review, type Explanation, type EngineFacts } from './api'
 import { useLanguage } from './locale'
 
 
@@ -27,7 +27,7 @@ export default function GameReview({ visible, pgn, onPgnChange, importOpen, onIm
   const [variationSlot, setVariationSlot] = useState<HTMLDivElement | null>(null)
   const [game, setGame] = useState<Game | null>(null)
   const [review, setReview] = useState<Review | null>(null)
-  const [explanation, setExplanation] = useState<(Explanation & { language: string }) | null>(null)
+  const [explanation, setExplanation] = useState<(Explanation & { language: CoachLanguage }) | null>(null)
   const [lines, setLines] = useState<{ gameId: string; ply: number; facts: EngineFacts } | null>(null)
   const [hypothetical, setHypothetical] = useState<ReviewVariation | null>(null)
   const [ply, setPly] = useState(0)
@@ -221,8 +221,8 @@ export default function GameReview({ visible, pgn, onPgnChange, importOpen, onIm
           {written && <div className="result" aria-live="polite">
             <div className="result-label">{written.llm_used ? t("ОБЪЯСНЕНИЕ ИИ", "ЖИ ТҮСІНДІРМЕСІ", "AI EXPLANATION") : t("ОБЪЯСНЕНИЕ ПО ДАННЫМ ДВИЖКА", "ҚОЗҒАЛТҚЫШ ДЕРЕКТЕРІНЕ НЕГІЗДЕЛГЕН ТҮСІНДІРМЕ", "ENGINE-BASED EXPLANATION")}</div>
             {language === 'kk' && <p className="hint">Түсіндірме орыс тілінде беріледі.</p>}
-            <p className="coach-text">{written.explanation}</p>
-            {visible && <Narration key={written.ply} text={written.explanation}/>}
+            <p className="coach-text" lang={written.language}>{written.explanation}</p>
+            {visible && <Narration key={written.ply} text={written.explanation} textLanguage={written.language}/>}
             {!written.llm_used && written.error && <details className="fallback-note">
               <summary>{t("Почему показан шаблон?", "Неге дайын үлгі көрсетілді?", "Why is a template shown?")}</summary><p>{written.error}</p>
             </details>}

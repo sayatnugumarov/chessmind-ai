@@ -43,7 +43,8 @@ More detail: [ARCHITECTURE.md](ARCHITECTURE.md) (Nov 15 snapshot).
 - [x] AI evaluation: 14-position dataset, `eval/run_eval.py`, results in `eval/` — done Dec 10
 - [ ] Final REFLECTION.md in the team's own words (current file is Daryn's Nov 15 checkpoint reflection)
 - [x] Voice input (speech-to-text) with review commands — Daryn, Dec 8
-- [ ] Systematic browser/accessibility checks; backup demo video
+- [x] Browser checks for the review flow, narrow layouts, and keyboard navigation
+- [ ] Backup demo video
 
 ## Original milestones (for reference)
 
@@ -70,3 +71,4 @@ Scope boundaries: no database, authentication, deployment, queues or streaming.
 - [x] Best-move, reply, and variation arrows with board rotation and a saved toggle
 - [x] Sticky desktop review board, compact mobile layout, and a position evaluation bar
 - [x] Russian, Kazakh, and English interface with a saved language preference
+- [x] Localized coach commands, language-aware dictation, and accessible keyboard entry
